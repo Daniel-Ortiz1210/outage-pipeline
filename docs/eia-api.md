@@ -20,6 +20,37 @@ Discovered from the metadata endpoints on 2026-11-27 (API version 2.1.14).
   (rows stored vs. API total). _To confirm: type (string vs int) once we have a key._
 - A stable `sort` (by `period` then facets) is required so pages don't shift between requests.
 
+## Data shape (from recorded fixtures)
+- **Every value is a string**, including measures (`"capacity": "3755.8"`) and
+  `response.total` (`"93"`). Typing happens in the transform; reconciliation must `int()` the total.
+- Extra columns: `facilityName` (facility, generator), and `*-units` per measure
+  (constant: megawatts / percent → dropped in curated, documented in the catalog instead).
+- `facility` and `generator` are string codes (`"46"`, `"1"`); keep them as strings
+  (generator ids are not guaranteed numeric).
+
+## ⚠️ `response.total` is wrong on the facility route
+Full download of 2024-01-01 (`length=5000`, single page):
+
+| Route | `total` reported | Rows returned | Distinct natural keys | Σ capacity (MW) |
+|---|---|---|---|---|
+| national | — | 1 | 1 | 98,015.8 |
+| facility | **93** | **54** | 54 | 98,015.8 |
+| generator | 93 | 93 | 93 | 98,015.8 |
+
+The facility route reports the **generator** row count as its total. The rows themselves
+are complete: no duplicates, and capacity adds up to the national figure.
+
+Consequences for the pipeline:
+1. **Pagination must stop on an empty or short page**, not on `offset >= total`
+   (with small pages, offsets 54–92 would return empty pages forever-ish).
+2. **Reconciliation is route-aware.** We always *record* `api_total` and `rows_stored`
+   (as the brief asks). national and generator must match exactly. For facility, the
+   reported total is known to be inflated, so the check is instead:
+   `rows_stored == distinct (period, facility)` and Σ capacity per day equals the
+   generator grain. A mismatch on any route fails the run.
+3. Cross-grain capacity check (national = Σ facility = Σ generator per day) is a cheap,
+   strong data-quality signal → candidate for the "data quality event" extra.
+
 ## Errors and rate limiting (observed)
 | Situation | Response | Our handling |
 |---|---|---|

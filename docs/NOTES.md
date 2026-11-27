@@ -35,3 +35,11 @@ this log records what was generated vs. written by hand, and what AI got wrong.
 - **Day 1 — EIA outage.** Data endpoints returned HTTP 504 with an HTML CDN page after
   ~60 s while metadata returned 200. Recorded as a failure fixture; it drives two design
   rules: never assume a JSON body, and size Lambda timeout for retries of 60 s calls.
+- **Day 1 — fixture review found an API bug.** Facility and generator fixtures both
+  reported `total="93"` for one day. Downloading the full day showed facility returns
+  54 rows (one per plant, no duplicates) while claiming 93 — the generator count.
+  Capacity sums match across all three grains, so the data is right and the total is
+  wrong. A literal "stored == reported total" reconciliation would fail every run.
+  Decision: always record both numbers, reconcile per route (see
+  [eia-api.md](eia-api.md)), and stop pagination on a short page, not on `total`.
+  Also learned every value, including `total`, comes back as a string.

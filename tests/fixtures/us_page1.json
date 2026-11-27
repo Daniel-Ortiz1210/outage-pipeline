@@ -1,0 +1,69 @@
+{
+ "status_code": 200,
+ "body": {
+  "warnings": [
+   {
+    "warning": "incomplete return",
+    "description": "The API can only return 5000 rows in JSON format.  Please consider constraining your request with facet, start, or end, or using offset to paginate results."
+   }
+  ],
+  "response": {
+   "total": "5",
+   "dateFormat": "YYYY-MM-DD",
+   "frequency": "daily",
+   "data": [
+    {
+     "period": "2024-01-01",
+     "capacity": "98015.8",
+     "outage": "4165.692",
+     "percentOutage": "4.25",
+     "capacity-units": "megawatts",
+     "outage-units": "megawatts",
+     "percentOutage-units": "percent"
+    },
+    {
+     "period": "2024-01-02",
+     "capacity": "98015.8",
+     "outage": "5439.472",
+     "percentOutage": "5.55",
+     "capacity-units": "megawatts",
+     "outage-units": "megawatts",
+     "percentOutage-units": "percent"
+    },
+    {
+     "period": "2024-01-03",
+     "capacity": "98015.8",
+     "outage": "4698.205",
+     "percentOutage": "4.79",
+     "capacity-units": "megawatts",
+     "outage-units": "megawatts",
+     "percentOutage-units": "percent"
+    }
+   ],
+   "description": "Nuclear outages daily with capacity, outages, and percent outage.  \n        Source:   Nuclear Regulatory Commission's Power Reactor Status Report.  \n        Interactive data report:  Daily Status of Nuclear Reactors."
+  },
+  "request": {
+   "command": "/v2/nuclear-outages/us-nuclear-outages/data/",
+   "params": {
+    "frequency": "daily",
+    "data": [
+     "capacity",
+     "outage",
+     "percentOutage"
+    ],
+    "sort": [
+     {
+      "column": "period",
+      "direction": "asc"
+     }
+    ],
+    "start": "2024-01-01",
+    "end": "2024-01-05",
+    "offset": "0",
+    "length": "3"
+   }
+  },
+  "apiVersion": "2.1.14",
+  "ExcelAddInVersion": "2.1.0"
+ }
+}

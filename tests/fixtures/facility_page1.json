@@ -1,0 +1,101 @@
+{
+ "status_code": 200,
+ "body": {
+  "warnings": [
+   {
+    "warning": "incomplete return",
+    "description": "The API can only return 5000 rows in JSON format.  Please consider constraining your request with facet, start, or end, or using offset to paginate results."
+   }
+  ],
+  "response": {
+   "total": "93",
+   "dateFormat": "YYYY-MM-DD",
+   "frequency": "daily",
+   "data": [
+    {
+     "period": "2024-01-01",
+     "facility": "46",
+     "facilityName": "Browns Ferry",
+     "capacity": "3755.8",
+     "outage": "0",
+     "percentOutage": "0",
+     "capacity-units": "megawatts",
+     "outage-units": "megawatts",
+     "percentOutage-units": "percent"
+    },
+    {
+     "period": "2024-01-01",
+     "facility": "204",
+     "facilityName": "Clinton Power Station",
+     "capacity": "1107.1",
+     "outage": "0",
+     "percentOutage": "0",
+     "capacity-units": "megawatts",
+     "outage-units": "megawatts",
+     "percentOutage-units": "percent"
+    },
+    {
+     "period": "2024-01-01",
+     "facility": "210",
+     "facilityName": "Wolf Creek Generating Station",
+     "capacity": "1255",
+     "outage": "0",
+     "percentOutage": "0",
+     "capacity-units": "megawatts",
+     "outage-units": "megawatts",
+     "percentOutage-units": "percent"
+    },
+    {
+     "period": "2024-01-01",
+     "facility": "371",
+     "facilityName": "Columbia Generating Station",
+     "capacity": "1172",
+     "outage": "0",
+     "percentOutage": "0",
+     "capacity-units": "megawatts",
+     "outage-units": "megawatts",
+     "percentOutage-units": "percent"
+    },
+    {
+     "period": "2024-01-01",
+     "facility": "566",
+     "facilityName": "Millstone",
+     "capacity": "2121.1",
+     "outage": "0",
+     "percentOutage": "0",
+     "capacity-units": "megawatts",
+     "outage-units": "megawatts",
+     "percentOutage-units": "percent"
+    }
+   ],
+   "description": "Facility level nuclear outages with capacity, outages, and percent outage.  \n        Source:   Nuclear Regulatory Commission's Power Reactor Status Report.  \n        Interactive data report:  Daily Status of Nuclear Reactors."
+  },
+  "request": {
+   "command": "/v2/nuclear-outages/facility-nuclear-outages/data/",
+   "params": {
+    "frequency": "daily",
+    "data": [
+     "capacity",
+     "outage",
+     "percentOutage"
+    ],
+    "sort": [
+     {
+      "column": "period",
+      "direction": "asc"
+     },
+     {
+      "column": "facility",
+      "direction": "asc"
+     }
+    ],
+    "start": "2024-01-01",
+    "end": "2024-01-01",
+    "offset": "0",
+    "length": "5"
+   }
+  },
+  "apiVersion": "2.1.14",
+  "ExcelAddInVersion": "2.1.0"
+ }
+}
