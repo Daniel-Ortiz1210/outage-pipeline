@@ -25,8 +25,14 @@ Discovered from the metadata endpoints on 2026-11-27 (API version 2.1.14).
 |---|---|---|
 | No key | `200`-style JSON body `{"error":{"code":"API_KEY_MISSING"}}` | Non-retryable config error → fail run, alert |
 | Rate limited | **HTTP 429** with `Retry-After` header (seconds; observed `61814` ≈ 17 h on `DEMO_KEY`) | Retry with backoff only if `Retry-After` is short; otherwise fail fast as `Throttled` (don't burn Lambda time sleeping) |
-| Invalid key | _to record with a bad key_ | Non-retryable → fail run, alert |
+| Invalid key | **HTTP 403**, JSON `{"error":{"code":"API_KEY_INVALID"}}` (returned fast) | Non-retryable → fail run, alert ("bad credentials" outcome) |
+| Backend down | **HTTP 504 after ~60 s**, **HTML** body from the Akamai CDN (`errors.edgesuite.net`), not JSON. Metadata endpoints still answered 200 at the same time | Retryable with backoff; client must not assume a JSON body; Lambda timeout must cover attempts × 60 s |
 
-Gateway is API Umbrella (`x-api-umbrella-request-id` header) — log it for support tickets.
+Two layers sit in front of EIA: Akamai (CDN, produces the HTML 504s) and API Umbrella
+(`x-api-umbrella-request-id` header, produces 403/429 JSON). Log the request id for support tickets.
+
+Observed on 2026-11-27: data endpoints returned 504 for every call over several
+minutes while `/v2/nuclear-outages/` metadata returned 200 — a health check against
+metadata alone would report the API as healthy when it isn't.
 
 **Lesson:** `DEMO_KEY` is shared and exhausted almost immediately; never use it in the pipeline.

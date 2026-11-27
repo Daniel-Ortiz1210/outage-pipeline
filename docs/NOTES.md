@@ -23,3 +23,15 @@ this log records what was generated vs. written by hand, and what AI got wrong.
   it returned HTTP 429 with `Retry-After: 61814` (~17 h). Design input: the client
   must read `Retry-After` and fail fast as "throttled" instead of sleeping inside a
   Lambda. Findings in [eia-api.md](eia-api.md).
+- **Day 1 — fixtures recorded as 403s.** The first fixture run saved `API_KEY_INVALID`
+  for every route: the script only read the key from a prompt, and what reached it
+  wasn't the real key. Worse, it saved those errors as if they were good fixtures.
+  Fixed: the script reads the git-ignored `.env`, aborts on 403 for real routes,
+  retries 5xx with backoff and gives up on 429 instead of sleeping.
+  While debugging, the key had been pasted into `.env.example` (tracked file). Caught
+  before any commit (`git log -p` shows no trace), moved to `.env` (mode 600). The key
+  was also visible in the AI session transcript; low risk (free, public-data key), noted
+  here for transparency.
+- **Day 1 — EIA outage.** Data endpoints returned HTTP 504 with an HTML CDN page after
+  ~60 s while metadata returned 200. Recorded as a failure fixture; it drives two design
+  rules: never assume a JSON body, and size Lambda timeout for retries of 60 s calls.
