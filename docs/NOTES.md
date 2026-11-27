@@ -19,3 +19,7 @@ this log records what was generated vs. written by hand, and what AI got wrong.
   `.env`), pre-commit with gitleaks to block secrets before they reach git.
   Found that local AWS access used an IAM user with a long-lived access key;
   switching to short-lived credentials to stay consistent with US-07.
+- **Day 1 — API exploration.** Explored metadata with `DEMO_KEY`; after a few calls
+  it returned HTTP 429 with `Retry-After: 61814` (~17 h). Design input: the client
+  must read `Retry-After` and fail fast as "throttled" instead of sleeping inside a
+  Lambda. Findings in [eia-api.md](eia-api.md).
