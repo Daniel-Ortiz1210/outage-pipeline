@@ -1,0 +1,40 @@
+# --- Terraform ---
+# State is remote (S3). It must never be committed: it can contain sensitive values.
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfplan
+tfplan*
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+# NOTE: .terraform.lock.hcl IS committed (pins provider versions/hashes).
+
+# --- Secrets / local config ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Build artifacts (Lambda packages) ---
+build/
+dist/
+*.zip
+
+# --- OS / editors ---
+.DS_Store
+.idea/
+.vscode/

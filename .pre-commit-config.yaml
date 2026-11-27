@@ -1,0 +1,21 @@
+# Local hooks call the binaries installed on the machine (brew), so versions
+# match what CI installs and we don't depend on third-party hook repos.
+repos:
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: gitleaks (block secrets before they reach git)
+        entry: gitleaks protect --staged --redact --verbose
+        language: system
+        pass_filenames: false
+      - id: terraform-fmt
+        name: terraform fmt
+        entry: terraform fmt -recursive -check
+        language: system
+        files: \.tf$
+        pass_filenames: false
+      - id: no-tfstate
+        name: refuse terraform state files
+        entry: state files must never be committed
+        language: fail
+        files: \.tfstate(\..*)?$
