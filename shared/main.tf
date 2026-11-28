@@ -174,6 +174,8 @@ resource "aws_s3_bucket_policy" "trail" {
 }
 
 resource "aws_cloudtrail" "management" {
+  #checkov:skip=CKV_AWS_35:Account management logs use SSE-S3 in a private, TLS-only, versioned bucket behind account-wide Block Public Access. Tenant data (and the tenant data-event trails) use per-tenant CMKs; a CMK here adds cost and a key-policy dependency without isolating anything.
+  #checkov:skip=CKV_AWS_252:SNS notifications per log-file delivery are not consumed; alerting is built on CloudWatch alarms.
   name                          = local.trail_name
   s3_bucket_name                = aws_s3_bucket.trail.id
   is_multi_region_trail         = true # API calls in any region are audited
