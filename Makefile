@@ -16,8 +16,11 @@ AWS_REGION  := $(REGION)
 export AWS_PROFILE AWS_REGION
 export TF_VAR_alert_emails = ["$(ALERT_EMAIL)"]
 
-ACCOUNT      = $(shell aws sts get-caller-identity --query Account --output text)
-STATE_BUCKET = op-tfstate-$(ACCOUNT)-$(REGION)
+# $(shell) does not inherit exported variables in GNU make 3.81 (the macOS
+# default), so the profile is passed explicitly. An empty account id would
+# silently target a bucket named "op-tfstate--<region>", hence the guard.
+ACCOUNT      = $(shell AWS_PROFILE=$(AWS_PROFILE) aws sts get-caller-identity --query Account --output text 2>/dev/null)
+STATE_BUCKET = op-tfstate-$(or $(ACCOUNT),$(error Could not resolve the AWS account id. Run: aws login --profile $(AWS_PROFILE)))-$(REGION)
 TFVARS       = tenants/$(TENANT).tfvars
 # Separate .terraform dir per tenant: switching TENANT can never reuse another
 # tenant's initialised backend and apply against the wrong state.
