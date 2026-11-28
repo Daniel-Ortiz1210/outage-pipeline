@@ -1,0 +1,87 @@
+# Outage Pipeline — operator/engineer entry points.
+#   make bootstrap                    one-time account bootstrap
+#   make shared-plan | shared-apply   account-level layer
+#   make plan  TENANT=acme-dev        any tenant: driven by deploy/tenants/<TENANT>.tfvars
+#   make apply TENANT=acme-dev
+#   make put-secret TENANT=acme-dev   load EIA key from .env into Secrets Manager
+#   make destroy TENANT=acme-dev
+SHELL := /bin/bash
+.SHELLFLAGS := -euo pipefail -c
+
+# Local settings (AWS_PROFILE, AWS_REGION, ALERT_EMAIL). Only these are
+# exported: EIA_API_KEY in .env is deliberately NOT passed to Terraform.
+-include .env
+REGION      := $(or $(AWS_REGION),us-east-1)
+AWS_REGION  := $(REGION)
+export AWS_PROFILE AWS_REGION
+export TF_VAR_alert_emails = ["$(ALERT_EMAIL)"]
+
+ACCOUNT      = $(shell aws sts get-caller-identity --query Account --output text)
+STATE_BUCKET = op-tfstate-$(ACCOUNT)-$(REGION)
+TFVARS       = tenants/$(TENANT).tfvars
+# Separate .terraform dir per tenant: switching TENANT can never reuse another
+# tenant's initialised backend and apply against the wrong state.
+TF_TENANT    = cd deploy && TF_DATA_DIR=.terraform/$(TENANT) terraform
+
+.PHONY: help bootstrap shared-init shared-plan shared-apply shared-destroy \
+        check-tenant init plan apply destroy put-secret fmt validate lint test
+
+help:
+	@sed -n '2,8p' Makefile
+
+bootstrap:
+	./bootstrap/bootstrap.sh
+
+# ---------------------------------------------------------------- shared
+shared-init:
+	cd shared && terraform init -input=false -reconfigure \
+	  -backend-config="bucket=$(STATE_BUCKET)" -backend-config="region=$(REGION)"
+shared-plan: shared-init
+	cd shared && terraform plan -input=false
+shared-apply: shared-init
+	cd shared && terraform apply -input=false
+shared-destroy: shared-init
+	cd shared && terraform destroy -input=false
+
+# ---------------------------------------------------------------- tenants
+check-tenant:
+	@[[ -n "$(TENANT)" ]] || { echo "usage: make <target> TENANT=<deployment>  (one of: $$(ls deploy/tenants | sed 's/.tfvars//' | xargs))"; exit 1; }
+	@[[ -f deploy/$(TFVARS) ]] || { echo "unknown tenant '$(TENANT)': deploy/$(TFVARS) not found"; exit 1; }
+	@[[ -n "$(ALERT_EMAIL)" ]] || { echo "ALERT_EMAIL is not set (add it to .env)"; exit 1; }
+
+init: check-tenant
+	$(TF_TENANT) init -input=false -reconfigure \
+	  -backend-config="bucket=$(STATE_BUCKET)" \
+	  -backend-config="key=tenants/$(TENANT)/terraform.tfstate" \
+	  -backend-config="region=$(REGION)"
+
+plan: init
+	$(TF_TENANT) plan -input=false -var-file=$(TFVARS)
+
+apply: init
+	$(TF_TENANT) apply -input=false -var-file=$(TFVARS)
+
+destroy: init
+	$(TF_TENANT) destroy -input=false -var-file=$(TFVARS)
+
+# Reads EIA_API_KEY from .env and pipes it via stdin: it never appears in the
+# process list, shell history, Terraform state or CI logs.
+put-secret: check-tenant
+	@key="$$(grep -E '^EIA_API_KEY=' .env | cut -d= -f2- | tr -d '\r[:space:]')"; \
+	  [[ -n "$$key" ]] || { echo "EIA_API_KEY missing in .env"; exit 1; }; \
+	  printf '%s' "$$key" | aws secretsmanager put-secret-value \
+	    --secret-id "op-$(TENANT)/eia-api-key" --secret-string file:///dev/stdin \
+	    --query '{secret:Name,version:VersionId}' --output table
+
+# ---------------------------------------------------------------- quality
+fmt:
+	terraform fmt -recursive
+validate:
+	@for d in bootstrap shared deploy; do \
+	  (cd $$d && TF_DATA_DIR=.terraform/validate terraform init -backend=false -input=false >/dev/null && \
+	   TF_DATA_DIR=.terraform/validate terraform validate -no-color) || exit 1; done
+lint:
+	tflint --recursive
+	checkov -d . --framework terraform --quiet --compact
+test:
+	uv run pytest -q
