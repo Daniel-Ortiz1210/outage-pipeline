@@ -43,3 +43,9 @@ this log records what was generated vs. written by hand, and what AI got wrong.
   Decision: always record both numbers, reconcile per route (see
   [eia-api.md](eia-api.md)), and stop pagination on a short page, not on `total`.
   Also learned every value, including `total`, comes back as a string.
+- **Day 2 — local credentials hardened.** Local AWS access now uses `aws login`
+  (profile `outage-admin`, `login_session`): temporary `ASIA…` credentials with a
+  session token and an expiry, console MFA enforced. The old long-lived access key
+  of user `dany` is **Inactive**. Verified Terraform's AWS provider (6.74) reads the
+  login session natively (`terraform plan` resolved the caller identity), so no
+  credential export workaround is needed.
