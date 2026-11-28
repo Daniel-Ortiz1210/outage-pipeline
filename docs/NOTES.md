@@ -49,3 +49,21 @@ this log records what was generated vs. written by hand, and what AI got wrong.
   of user `dany` is **Inactive**. Verified Terraform's AWS provider (6.74) reads the
   login session natively (`terraform plan` resolved the caller identity), so no
   credential export workaround is needed.
+- **Day 2 — Part 1 deployed; AI bug in the Makefile.** The AI-generated Makefile
+  resolved the account id with `$(shell aws sts …)` and relied on `export AWS_PROFILE`.
+  GNU make 3.81 (macOS default) does not pass exported variables to `$(shell)`, so
+  the call ran without a profile, failed silently, and the state bucket resolved to
+  `op-tfstate--us-east-1`. Caught when the verification `make plan` failed with
+  `NoSuchBucket` (it had worked in a terminal that already had `AWS_PROFILE` set).
+  Fix: pass the profile explicitly and abort with `$(error)` if the id is empty, so
+  it can never target a wrongly named bucket again.
+- **Day 2 — verification beyond "apply succeeded".**
+  1. Second `plan` on all three layers: "No changes" ([evidence](evidence/02-second-plan-no-changes.txt)).
+  2. `scripts/verify_foundation.sh` checks the live account, not Terraform's view:
+     SSE-KMS with the *tenant's own* CMK on every bucket, Block Public Access at bucket
+     and account level, versioning, TLS-only policy, tags, both trails logging, secret
+     encrypted with the tenant CMK and holding a value (metadata only, never read),
+     budget amount/filter/notifications: 59/59 pass ([evidence](evidence/01-foundation-verify.txt)).
+  3. State: all four layers in S3, no local state left (the bootstrap migration left
+     an empty `terraform.tfstate` + pre-migration backup locally; removed, S3 is the
+     versioned source of truth).

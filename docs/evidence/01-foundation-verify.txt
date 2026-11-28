@@ -1,0 +1,64 @@
+== acme-dev
+  PASS  CMK alias/op-acme-dev exists
+  PASS  CMK rotation enabled
+  PASS  raw: SSE-KMS with tenant CMK
+  PASS  raw: public access fully blocked
+  PASS  raw: versioning
+  PASS  raw: TLS-only policy
+  PASS  raw: tags tenant/environment/owner
+  PASS  curated: SSE-KMS with tenant CMK
+  PASS  curated: public access fully blocked
+  PASS  curated: versioning
+  PASS  curated: TLS-only policy
+  PASS  curated: tags tenant/environment/owner
+  PASS  athena-results: SSE-KMS with tenant CMK
+  PASS  athena-results: public access fully blocked
+  PASS  athena-results: versioning
+  PASS  athena-results: TLS-only policy
+  PASS  athena-results: tags tenant/environment/owner
+  PASS  audit: SSE-KMS with tenant CMK
+  PASS  audit: public access fully blocked
+  PASS  audit: versioning
+  PASS  audit: TLS-only policy
+  PASS  audit: tags tenant/environment/owner
+  PASS  data-event trail logging
+  PASS  data-event trail encrypted with tenant CMK
+  PASS  secret encrypted with tenant CMK
+  PASS  secret has a value loaded (1 version/s, value not read)
+  PASS  budget limit and tenant filter
+  PASS  budget notifications (80% actual, 100% forecast)
+== globex-prod
+  PASS  CMK alias/op-globex-prod exists
+  PASS  CMK rotation enabled
+  PASS  raw: SSE-KMS with tenant CMK
+  PASS  raw: public access fully blocked
+  PASS  raw: versioning
+  PASS  raw: TLS-only policy
+  PASS  raw: tags tenant/environment/owner
+  PASS  curated: SSE-KMS with tenant CMK
+  PASS  curated: public access fully blocked
+  PASS  curated: versioning
+  PASS  curated: TLS-only policy
+  PASS  curated: tags tenant/environment/owner
+  PASS  athena-results: SSE-KMS with tenant CMK
+  PASS  athena-results: public access fully blocked
+  PASS  athena-results: versioning
+  PASS  athena-results: TLS-only policy
+  PASS  athena-results: tags tenant/environment/owner
+  PASS  audit: SSE-KMS with tenant CMK
+  PASS  audit: public access fully blocked
+  PASS  audit: versioning
+  PASS  audit: TLS-only policy
+  PASS  audit: tags tenant/environment/owner
+  PASS  data-event trail logging
+  PASS  data-event trail encrypted with tenant CMK
+  PASS  secret encrypted with tenant CMK
+  PASS  secret has a value loaded (1 version/s, value not read)
+  PASS  budget limit and tenant filter
+  PASS  budget notifications (80% actual, 100% forecast)
+== account
+  PASS  account trail logging
+  PASS  account trail multi-region
+  PASS  account-wide S3 Block Public Access
+
+ALL CHECKS PASSED
