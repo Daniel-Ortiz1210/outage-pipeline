@@ -15,7 +15,7 @@ echo "Account ${ACCOUNT} | region ${REGION} | state bucket ${BUCKET}"
 
 if aws s3api head-bucket --bucket "$BUCKET" >/dev/null 2>&1; then
   echo "State bucket exists: running against remote state."
-  terraform init -input=false -reconfigure "${BACKEND_ARGS[@]}"
+  terraform init -reconfigure "${BACKEND_ARGS[@]}"
   terraform apply -input=false -var "region=${REGION}"
   exit 0
 fi
