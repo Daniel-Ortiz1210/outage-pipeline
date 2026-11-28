@@ -1,0 +1,50 @@
+variable "tenant" {
+  description = "Tenant identifier. Lowercase letters/digits, no hyphens, so resource names stay parseable (op-<tenant>-<environment>-<resource>)."
+  type        = string
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9]{1,11}$", var.tenant))
+    error_message = "tenant must be 2-12 chars, lowercase letters and digits, starting with a letter."
+  }
+}
+
+variable "environment" {
+  description = "Deployment environment."
+  type        = string
+  validation {
+    condition     = contains(["dev", "staging", "prod"], var.environment)
+    error_message = "environment must be one of: dev, staging, prod."
+  }
+}
+
+variable "alert_emails" {
+  description = "Recipients of budget (and later operational) alerts. Supplied from outside the repo (.env / CI variable)."
+  type        = list(string)
+  validation {
+    condition     = length(var.alert_emails) > 0 && alltrue([for e in var.alert_emails : can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", e))])
+    error_message = "alert_emails must contain at least one valid email address."
+  }
+}
+
+variable "monthly_budget_usd" {
+  description = "Monthly cost budget for this deployment, in USD."
+  type        = number
+  default     = 5
+}
+
+variable "force_destroy" {
+  description = "Let destroy delete non-empty buckets. true here so destroy leaves nothing billing behind; false for a real production tenant."
+  type        = bool
+  default     = true
+}
+
+variable "athena_results_retention_days" {
+  description = "Days to keep Athena query results (they may contain query output, so keep it short)."
+  type        = number
+  default     = 7
+}
+
+variable "audit_log_retention_days" {
+  description = "Days to keep data-event audit logs."
+  type        = number
+  default     = 90
+}
