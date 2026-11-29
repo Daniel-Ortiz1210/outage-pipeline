@@ -15,7 +15,7 @@
       "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
       "description": "Step Functions execution name; also the raw-zone prefix run_id=<run_id>."
     },
-    "execution_arn": { "type": "string", "description": "Open in the console or pass to `aws stepfunctions redrive-execution`." },
+    "execution_arn": { "type": "string", "description": "The Step Functions execution. Its name equals run_id, except for resumed runs (resume-<run_id>-<ts>), which keep the original run_id." },
     "window": {
       "type": "object",
       "required": ["start", "end"],

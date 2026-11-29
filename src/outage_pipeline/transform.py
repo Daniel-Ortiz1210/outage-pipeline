@@ -295,6 +295,10 @@ def run_transform(
             buckets.put_lines(f"quarantine/{name}/run_id={run_id}/rows.jsonl", typed.quarantined)
         ratio = len(typed.quarantined) / len(raw_rows) if raw_rows else 0.0
         counts[name] = {
+            # From the extract's manifest: lets a resumed run (resume_from=transform)
+            # still report what was extracted, without having run the extract.
+            "rows_stored": manifest.get("rows_stored"),
+            "api_total": manifest.get("api_total"),
             "rows_in": len(raw_rows),
             "rows_valid": len(typed.rows),
             "rows_quarantined": len(typed.quarantined),

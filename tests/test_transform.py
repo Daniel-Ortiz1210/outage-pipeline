@@ -131,7 +131,11 @@ def seed_raw(s3, route, run_id, fixture, reconciled=True):
     rec = json.loads((FIXTURES / f"{fixture}.json").read_text())
     prefix = f"route={route}/run_id={run_id}/"
     s3.objects[("raw", prefix + "page=00001.json")] = json.dumps(rec["body"]).encode()
-    manifest = {"pages": 1, "reconciled": reconciled}
+    manifest = {
+        "pages": 1, "reconciled": reconciled,
+        "rows_stored": len(rec["body"]["response"]["data"]),
+        "api_total": int(rec["body"]["response"]["total"]),
+    }  # fmt: skip
     s3.objects[("raw", prefix + "_manifest.json")] = json.dumps(manifest).encode()
 
 
@@ -153,6 +157,7 @@ def test_full_run_stages_rows_and_merges_every_table():
     result = run_transform(buckets, ath, "run-1", ["us", "generator"], now=NOW)
 
     assert result["routes"]["us"] == {
+        "rows_stored": 3, "api_total": 5,
         "rows_in": 3, "rows_valid": 3, "rows_quarantined": 0, "duplicates_dropped": 0,
     }  # fmt: skip
     staged = s3.objects[("curated", "staging/us/run_id=run-1/rows.jsonl")].decode().splitlines()
@@ -218,6 +223,7 @@ def test_quality_counts_are_emitted_even_when_the_quality_gate_fails():
         run_transform(
             buckets, ath, "run-1", ["us"], now=NOW, emit_counts=lambda r, c: emitted.append((r, c))
         )
-    assert emitted == [
-        ("us", {"rows_in": 3, "rows_valid": 2, "rows_quarantined": 1, "duplicates_dropped": 0})
-    ]
+    assert emitted == [("us", {
+        "rows_stored": 3, "api_total": 5,
+        "rows_in": 3, "rows_valid": 2, "rows_quarantined": 1, "duplicates_dropped": 0,
+    })]  # fmt: skip

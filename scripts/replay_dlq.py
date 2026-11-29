@@ -1,13 +1,16 @@
 """Work the pipeline's dead-letter queue (Operator tool, US05).
 
     uv run python scripts/replay_dlq.py <deployment>                      # list
-    uv run python scripts/replay_dlq.py <deployment> --action redrive [--run-id ID]
+    uv run python scripts/replay_dlq.py <deployment> --action replay [--run-id ID]
     uv run python scripts/replay_dlq.py <deployment> --action restart [--run-id ID]
 
 list     show every failed run waiting in the DLQ (nothing is consumed)
-redrive  resume the failed execution from the step that failed, reusing the
-         steps that succeeded (a transform failure does not re-extract)
-restart  start a fresh execution with the original input (new run_id)
+replay   the right replay for where it failed:
+           transform/publish -> resume at transform for the SAME run_id, from raw,
+                                without calling EIA again
+           extract           -> restart (the raw data is incomplete)
+restart  always start a fresh execution with the original input (new run_id)
+discard  delete the message (the run is not worth replaying, e.g. bad input)
 
 A message is deleted only after its replay was accepted by Step Functions.
 Fix the cause first: replaying an EiaAuthError before rotating the key, or an
@@ -71,7 +74,7 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("deployment", help="e.g. acme-dev")
-    ap.add_argument("--action", choices=["list", "redrive", "restart"], default="list")
+    ap.add_argument("--action", choices=["list", "replay", "restart", "discard"], default="list")
     ap.add_argument("--run-id", help="only this run")
     args = ap.parse_args()
 
@@ -104,22 +107,29 @@ def main() -> int:
     failures = 0
     for m, p in messages:
         try:
-            if args.action == "redrive":
-                if p["source"] != "pipeline":
-                    raise ValueError(
-                        "no execution to redrive (it never started): use --action restart"
-                    )
-                sfn.redrive_execution(executionArn=p["execution_arn"])
-                print(f"redrive accepted: {p['run_id']} (resumes at '{p['failed_step']}')")
+            if args.action == "discard":
+                print(f"discarded {p['run_id']} ({p['error']})")
             else:
-                original = p.get("input") or "{}"
-                original = original if isinstance(original, str) else json.dumps(original)
                 stamp = dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
-                name = f"replay-{p['run_id'][:40]}-{stamp}".replace(":", "-")
-                arn = sfn.start_execution(stateMachineArn=sm_arn, name=name, input=original)[
-                    "executionArn"
-                ]
-                print(f"restarted {p['run_id']} as {name}\n  {arn}")
+                # replay = transform/publish failed: raw is complete, re-run from it.
+                resume = args.action == "replay" and p.get("failed_step") in (
+                    "transform",
+                    "publish",
+                )
+                if resume:
+                    w = p.get("window") or {}
+                    payload = {"run_id": p["run_id"], "resume_from": "transform", **w}
+                    name = f"resume-{p['run_id'][:40]}-{stamp}"
+                else:  # extract failed (or never started): extract again, new run_id
+                    original = p.get("input") or "{}"
+                    payload = json.loads(original) if isinstance(original, str) else original
+                    name = f"restart-{p['run_id'][:40]}-{stamp}"
+                name = name.replace(":", "-")
+                arn = sfn.start_execution(
+                    stateMachineArn=sm_arn, name=name, input=json.dumps(payload)
+                )["executionArn"]
+                how = "resumed at transform (same run_id, no EIA calls)" if resume else "restarted"
+                print(f"{p['run_id']}: {how} as {name}\n  {arn}")
             sqs.delete_message(QueueUrl=url, ReceiptHandle=m["ReceiptHandle"])
         except Exception as e:  # keep the message, report, continue with the rest
             failures += 1

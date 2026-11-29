@@ -201,15 +201,14 @@ data "aws_iam_policy_document" "operator" {
   #checkov:skip=CKV_AWS_356:cloudwatch:DescribeAlarms/GetMetricData/ListMetrics only accept Resource "*"; they expose metrics, not data.
   #checkov:skip=CKV_AWS_111:No write action here uses "*"; the Deny statements use "*" on purpose.
   statement {
-    sid       = "RunAndRedrivePipeline"
+    sid       = "RunAndReplayPipeline"
     actions   = ["states:StartExecution", "states:DescribeStateMachine", "states:ListExecutions"]
     resources = [aws_sfn_state_machine.pipeline.arn]
   }
   statement {
     sid = "InspectRuns"
     actions = [
-      "states:DescribeExecution", "states:GetExecutionHistory",
-      "states:RedriveExecution", "states:StopExecution",
+      "states:DescribeExecution", "states:GetExecutionHistory", "states:StopExecution",
     ]
     resources = ["arn:${local.partition}:states:${local.region}:${local.account_id}:execution:${local.pipeline_name}:*"]
   }

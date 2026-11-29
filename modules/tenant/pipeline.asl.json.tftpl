@@ -5,9 +5,10 @@
   "States": {
     "Init": {
       "Type": "Pass",
-      "Comment": "One window for every route. Input may set start/end (backfill) and routes; otherwise the trailing lookback window ending today (UTC).",
+      "Comment": "One window for every route. Input may set start/end (backfill) and routes; otherwise the trailing lookback window ending today (UTC). Input {run_id, resume_from: 'transform'} re-runs the transform of an existing run from raw, without calling EIA (scripts/replay_dlq.py).",
       "Assign": {
-        "run_id": "{% $states.context.Execution.Name %}",
+        "run_id": "{% $states.input.resume_from = 'transform' ? $states.input.run_id : $states.context.Execution.Name %}",
+        "resume_from": "{% $states.input.resume_from = 'transform' ? 'transform' : 'extract' %}",
         "start": "{% $exists($states.input.start) ? $states.input.start : $fromMillis($toMillis($now()) - ${lookback_days} * 86400000, '[Y0001]-[M01]-[D01]') %}",
         "end": "{% $exists($states.input.end) ? $states.input.end : $fromMillis($toMillis($now()), '[Y0001]-[M01]-[D01]') %}",
         "routes": "{% $exists($states.input.routes) ? $states.input.routes : ['us', 'facility', 'generator'] %}",
@@ -17,7 +18,15 @@
         "error": null,
         "cause": null
       },
-      "Next": "Extract"
+      "Next": "StartAt"
+    },
+
+    "StartAt": {
+      "Type": "Choice",
+      "Choices": [
+        { "Condition": "{% $resume_from = 'transform' %}", "Next": "Transform" }
+      ],
+      "Default": "Extract"
     },
 
     "Extract": {
@@ -78,11 +87,11 @@
 
     "Transform": {
       "Type": "Task",
-      "Comment": "Reads only raw: on failure, redrive the execution and it resumes here without re-extracting.",
+      "Comment": "Reads only raw, never EIA: a failed transform is replayed by starting a run with resume_from='transform' for the same run_id.",
       "Resource": "arn:aws:states:::lambda:invoke",
       "Arguments": {
         "FunctionName": "${transform_arn}",
-        "Payload": { "run_id": "{% $run_id %}", "routes": "{% $extracted %}" }
+        "Payload": { "run_id": "{% $run_id %}", "routes": "{% $count($extracted) > 0 ? $extracted : $routes %}" }
       },
       "Assign": { "curated": "{% $states.result.Payload.routes %}" },
       "TimeoutSeconds": 630,
@@ -132,8 +141,8 @@
               "run_id": "{% $run_id %}",
               "execution_arn": "{% $states.context.Execution.Id %}",
               "window": { "start": "{% $start %}", "end": "{% $end %}" },
-              "rows_per_route": "{% $merge($extracted.{ route: rows_stored }) %}",
-              "api_total_per_route": "{% $merge($extracted.{ route: api_total }) %}",
+              "rows_per_route": "{% $merge($each($curated, function($v, $k) { { $k: $v.rows_stored } })) %}",
+              "api_total_per_route": "{% $merge($each($curated, function($v, $k) { { $k: $v.api_total } })) %}",
               "curated": "{% $curated %}",
               "failed_step": null,
               "error": null
@@ -144,7 +153,7 @@
       "Output": {
         "run_id": "{% $run_id %}",
         "window": { "start": "{% $start %}", "end": "{% $end %}" },
-        "rows_per_route": "{% $merge($extracted.{ route: rows_stored }) %}",
+        "rows_per_route": "{% $merge($each($curated, function($v, $k) { { $k: $v.rows_stored } })) %}",
         "curated": "{% $curated %}"
       },
       "Retry": [

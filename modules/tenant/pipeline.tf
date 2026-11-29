@@ -2,7 +2,11 @@
 # (definition in pipeline.asl.json.tftpl), started daily by EventBridge
 # Scheduler or on demand by the Operator (scripts/trigger_run.sh).
 # Standard, not Express: runs are long (minutes), need exactly-once task
-# semantics, a visual history for the Operator, and redrive from the failed step.
+# semantics and a visual history for the Operator.
+# Failures are caught (DLQ + FAILED event + Fail state), which makes native
+# redrive useless: it would resume at the Fail state. Replays are explicit
+# instead: input {run_id, resume_from: "transform"} re-runs the transform of an
+# existing run from raw (scripts/replay_dlq.py --action replay).
 
 locals {
   pipeline_name = "${local.name}-pipeline"
