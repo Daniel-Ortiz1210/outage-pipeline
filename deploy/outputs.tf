@@ -45,3 +45,7 @@ output "dlq_url" {
 output "run_events_queue_url" {
   value = module.tenant.run_events_queue_url
 }
+
+output "persona_role_arns" {
+  value = module.tenant.persona_role_arns
+}

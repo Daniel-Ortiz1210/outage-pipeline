@@ -67,3 +67,8 @@ output "run_events_queue_url" {
   description = "Sample subscriber queue of outage.run.completed events."
   value       = aws_sqs_queue.run_events.url
 }
+
+output "persona_role_arns" {
+  description = "Roles a reviewer assumes to act as each persona."
+  value       = { for k, r in aws_iam_role.persona : k => r.arn }
+}
