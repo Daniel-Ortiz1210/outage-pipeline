@@ -1,0 +1,43 @@
+Persona access matrix for globex-prod (other tenant: acme-dev) — 2026-11-29T07:11:02Z
+PERSONA   CHECK                                                          EXPECT GOT    RESULT
+analyst   athena: SELECT national_outages                                ALLOW  ALLOW  ok
+analyst   athena: SELECT facility_outages                                ALLOW  ALLOW  ok
+analyst   athena: SELECT generator_outages                               ALLOW  ALLOW  ok
+analyst   athena: SELECT fleet_offline_share                             ALLOW  ALLOW  ok
+analyst   athena: SELECT staging_us (pipeline-internal)                  DENY   DENY   ok
+analyst   athena: query through the viewer workgroup                     DENY   DENY   ok
+analyst   s3: GetObject facility Iceberg file                            ALLOW  ALLOW  ok
+analyst   s3: GetObject raw page                                         DENY   DENY   ok
+analyst   states: StartExecution (operator-only)                         DENY   DENY   ok
+analyst   cross-tenant: athena in acme-dev analyst workgroup             DENY   DENY   ok
+analyst   cross-tenant: s3 GetObject acme-dev national file              DENY   DENY   ok
+viewer    athena: SELECT national_outages                                ALLOW  ALLOW  ok
+viewer    athena: SELECT fleet_offline_share (US09)                      ALLOW  ALLOW  ok
+viewer    athena: SELECT facility_outages                                DENY   DENY   ok
+viewer    athena: SELECT generator_outages                               DENY   DENY   ok
+viewer    athena: national JOIN facility (detail via join)               DENY   DENY   ok
+viewer    athena: query through the analyst workgroup                    DENY   DENY   ok
+viewer    glue: GetTable facility_outages                                DENY   DENY   ok
+viewer    glue: GetTable generator_outages                               DENY   DENY   ok
+viewer    s3: GetObject national Iceberg file                            ALLOW  ALLOW  ok
+viewer    s3: GetObject facility Iceberg file (direct, bypassing SQL)    DENY   DENY   ok
+viewer    s3: ListBucket iceberg/generator_outages/                      DENY   DENY   ok
+viewer    s3: GetObject raw page                                         DENY   DENY   ok
+viewer    s3: GetObject analyst's query result                           DENY   DENY   ok
+viewer    logs: FilterLogEvents on the transform log group               DENY   DENY   ok
+viewer    states: ListExecutions (run history)                           DENY   DENY   ok
+viewer    cross-tenant: athena in acme-dev viewer workgroup              DENY   DENY   ok
+viewer    cross-tenant: s3 GetObject acme-dev national file              DENY   DENY   ok
+operator  states: StartExecution (on-demand run, us only)                ALLOW  ALLOW  ok
+operator  states: ListExecutions                                         ALLOW  ALLOW  ok
+operator  cloudwatch: DescribeAlarms                                     ALLOW  ALLOW  ok
+operator  sqs: GetQueueAttributes on the DLQ                             ALLOW  ALLOW  ok
+operator  logs: FilterLogEvents on the extract log group                 ALLOW  ALLOW  ok
+operator  s3: GetObject national Iceberg file                            DENY   DENY   ok
+operator  s3: ListBucket raw                                             DENY   DENY   ok
+operator  athena: SELECT national_outages                                DENY   DENY   ok
+operator  glue: GetTable national_outages                                DENY   DENY   ok
+operator  kms: GenerateDataKey with the tenant data key                  DENY   DENY   ok
+operator  secretsmanager: GetSecretValue (EIA key)                       DENY   DENY   ok
+
+ALL CHECKS MATCH THE EXPECTED MATRIX

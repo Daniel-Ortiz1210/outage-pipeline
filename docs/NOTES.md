@@ -121,3 +121,16 @@ this log records what was generated vs. written by hand, and what AI got wrong.
     Step Functions' Retry/Catch and with the Operator.
   - Dropped the CMK on the state machine during design: it would need KMS grants on every
     principal that starts or reads a run, to protect only ids and counts.
+- **Day 3 — Part 3 personas** ([acme-dev](evidence/06-denials-acme-dev.txt),
+  [globex-prod](evidence/06-denials-globex-prod.txt)). Analyst / Viewer / Operator roles per
+  tenant; `scripts/prove_denials.sh` assumes each one and tries 39 paths (Athena per table,
+  per workgroup and via a JOIN; S3 get/list on Iceberg files, raw and other personas'
+  results; Glue; logs; Step Functions; the DLQ; KMS; the secret; the other tenant). Both
+  directions match the expected matrix.
+  - *Learned:* when Glue denies `GetTable`, Athena answers `TABLE_NOT_FOUND`, not
+    AccessDenied, so the Viewer can't even confirm facility/generator tables exist. The
+    first run flagged those as mismatches; the script now treats TABLE_NOT_FOUND as a
+    denial, and the analyst rows in the same report prove the tables exist.
+  - Defense in depth: Allows name only this tenant's ARNs (cross-tenant is an implicit
+    deny), and explicit Denies on Glue *and* S3 for the detail tables mean neither SQL nor
+    direct object reads reach them, even if a broader Allow is added later.
