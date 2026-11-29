@@ -1,0 +1,32 @@
+Failure drill — revoked EIA key, alert, diagnosis, recovery (acme-dev, 2026-11-29 UTC)
+
+== 1. Break: secret replaced with an invalid key (by the operator, out of band)
+== 2. Run: make trigger TENANT=acme-dev
+run_id manual-20261129T074242Z  status=FAILED  error=EiaAuthError
+state path: Init -> Extract -> ExtractRoute x3 -> SendToDLQ -> PublishFailure -> RunFailed
+Lambda tasks scheduled: 3 (one per route) -> no retries for a non-retryable error
+DLQ: manual-20261129T074242Z  extract  EiaAuthError  2026-11-22..2026-11-29
+SNS NumberOfNotificationsDelivered (30 min): 2  -> failed-run notice (step + error) and DLQ alarm email
+Alarms: op-acme-dev-dlq-not-empty ALARM, op-acme-dev-run-failed ALARM
+
+== 3. Diagnose: RUNBOOK "A run failed" -> EiaAuthError -> load a valid key
+make put-secret TENANT=acme-dev ; wait 5 min (Lambda caches the secret for 300 s)
+
+== 4a. First recovery attempt: native redrive  -> FAILED again (design flaw found)
+redriveCount=1, TaskScheduled still 5 (no task ran): every failure is caught and ends in the
+Fail state, so redrive re-enters that Fail state. Fixed: explicit resume-from-transform replay.
+
+== 4b. Recovery after the fix: scripts/replay_dlq.py acme-dev --action replay
+manual-20261129T074242Z failed at extract -> restarted as restart-manual-20261129T074242Z-20261129T075909Z
+SUCCEEDED  rows_per_route {"us":4,"facility":220,"generator":380}
+tasks: 3 x op-acme-dev-extract, 1 x op-acme-dev-transform
+DLQ afterwards: empty
+
+== 5. Resume at transform for an existing run (a transform failure needs no new extraction)
+input {"run_id":"verify-s3-2","resume_from":"transform","start":"2024-01-15","end":"2024-02-15"}
+SUCCEEDED  run_id verify-s3-2 (kept)  rows_per_route {"us":32,"facility":1728,"generator":2976} (from the raw manifests)
+states: Init -> StartAt -> Transform -> PublishSuccess
+tasks: 1 x op-acme-dev-transform, 0 x extract  -> no EIA calls
+curated generator 2024-01-01..2024-02-15 after the resume: 4278 rows, 4278 distinct keys (unchanged, idempotent)
+
+== 6. Second plan after the fix: acme-dev and globex-prod -> "No changes."

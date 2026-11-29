@@ -134,3 +134,21 @@ this log records what was generated vs. written by hand, and what AI got wrong.
   - Defense in depth: Allows name only this tenant's ARNs (cross-tenant is an implicit
     deny), and explicit Denies on Glue *and* S3 for the detail tables mean neither SQL nor
     direct object reads reach them, even if a broader Allow is added later.
+- **Day 3 — Part 4 observability + failure drill** ([evidence](evidence/07-failure-drill.txt)).
+  SNS alerts (tenant CMK), immediate failed-run notice from the bus naming the step and
+  error, alarms (failed run, DLQ, 26 h freshness with missing=breaching, quarantine),
+  dashboard, EMF metrics, `replay_dlq.py`, RUNBOOK.md. Drill: revoked the EIA key → run
+  failed with `EiaAuthError` and no retries → 2 emails → key restored → replayed → success.
+  - *AI got wrong (caught by the drill):* the design promised "a failed transform is
+    redriven from the failed step". With a catch-all (DLQ → FAILED event → Fail state) the
+    state Step Functions records as failed is the final Fail state, so redrive re-entered
+    it and failed instantly without running a task. Replaced with an explicit
+    `resume_from: "transform"` input that re-runs the transform of the same run_id from
+    raw (verified: zero extract invocations, curated unchanged).
+  - *Privacy:* the alert email showed up as a resource key in plan output; with CI posting
+    plans on a public repo that would leak it. `alert_emails` is now sensitive and
+    subscriptions use `count`.
+  - The safety classifier blocked the agent from overwriting the production secret for the
+    drill; the human ran that step. Reasonable: it takes a tenant down on purpose.
+  - SQS at-least-once delivery showed up live: a duplicate of an already-discarded DLQ
+    message appeared later. RUNBOOK says to list again before declaring the DLQ empty.
