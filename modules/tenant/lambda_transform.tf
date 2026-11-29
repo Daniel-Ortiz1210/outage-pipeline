@@ -144,6 +144,7 @@ resource "aws_lambda_function" "transform" {
       GLUE_DATABASE           = aws_glue_catalog_database.this.name
       ATHENA_WORKGROUP        = aws_athena_workgroup.this["pipeline"].name
       MAX_QUARANTINE_RATIO    = tostring(var.max_quarantine_ratio)
+      DEPLOYMENT              = local.name # EMF metric dimension
       POWERTOOLS_SERVICE_NAME = "outage-transform"
       POWERTOOLS_LOG_LEVEL    = "INFO"
     }

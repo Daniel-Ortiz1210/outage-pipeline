@@ -78,6 +78,23 @@ data "aws_iam_policy_document" "kms" {
       ]
     }
   }
+
+  # CloudWatch alarms and the failed-run EventBridge rule publish to the
+  # tenant's encrypted SNS topic, so they need to use this key for it.
+  statement {
+    sid       = "AlertsPublishToEncryptedTopic"
+    actions   = ["kms:GenerateDataKey*", "kms:Decrypt"]
+    resources = ["*"]
+    principals {
+      type        = "Service"
+      identifiers = ["cloudwatch.amazonaws.com", "events.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [local.account_id]
+    }
+  }
 }
 
 resource "aws_kms_key" "tenant" {

@@ -122,6 +122,7 @@ resource "aws_lambda_function" "extract" {
       RAW_BUCKET              = aws_s3_bucket.this["raw"].bucket
       EIA_SECRET_ARN          = aws_secretsmanager_secret.eia_api_key.arn
       LOOKBACK_DAYS           = tostring(var.lookback_days)
+      DEPLOYMENT              = local.name # EMF metric dimension
       POWERTOOLS_SERVICE_NAME = "outage-extract"
       POWERTOOLS_LOG_LEVEL    = "INFO"
     }

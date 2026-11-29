@@ -22,6 +22,7 @@ variable "owner" {
 variable "alert_emails" {
   description = "Alert recipients. Not stored in the repo: set TF_VAR_alert_emails (Makefile reads ALERT_EMAIL from .env; CI from a repository variable)."
   type        = list(string)
+  sensitive   = true # kept out of plan output and CI logs
 }
 
 variable "monthly_budget_usd" {

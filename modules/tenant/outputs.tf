@@ -72,3 +72,8 @@ output "persona_role_arns" {
   description = "Roles a reviewer assumes to act as each persona."
   value       = { for k, r in aws_iam_role.persona : k => r.arn }
 }
+
+output "alerts_topic_arn" {
+  description = "SNS topic receiving alarms and failed-run notifications."
+  value       = aws_sns_topic.alerts.arn
+}

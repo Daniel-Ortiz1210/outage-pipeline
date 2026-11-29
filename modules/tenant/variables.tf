@@ -23,6 +23,7 @@ variable "alert_emails" {
     condition     = length(var.alert_emails) > 0 && alltrue([for e in var.alert_emails : can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", e))])
     error_message = "alert_emails must contain at least one valid email address."
   }
+  sensitive = true # kept out of plan output and CI logs
 }
 
 variable "monthly_budget_usd" {
