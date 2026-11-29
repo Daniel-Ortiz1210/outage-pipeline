@@ -38,3 +38,9 @@ secret op-globex-prod/eia-api-key      GetSecretValue:implicitDeny              
 == Second plan after apply
 make plan TENANT=acme-dev -> "No changes. Your infrastructure matches the configuration."
 (also shows the Lambda zip is built deterministically)
+
+== globex-prod (2026-11-29, after make apply TENANT=globex-prod)
+config: python3.13 arm64 512MB 300s RAW_BUCKET=op-globex-prod-raw-201374458684 layer Powertools:44
+invoke us 2024-01-01..07: {"pages":1,"rows_stored":7,"api_total":7,"raw_prefix":"s3://op-globex-prod-raw-201374458684/route=us/run_id=verify-prod/"}
+IAM: own raw PutObject allowed, DeleteObject denied; acme-dev raw PutObject denied (cross-tenant)
+make plan TENANT=globex-prod -> "No changes."
