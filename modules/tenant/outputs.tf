@@ -32,3 +32,18 @@ output "extract_function_name" {
   description = "Extract stage Lambda."
   value       = aws_lambda_function.extract.function_name
 }
+
+output "transform_function_name" {
+  description = "Transform stage Lambda."
+  value       = aws_lambda_function.transform.function_name
+}
+
+output "glue_database" {
+  description = "Glue database with the curated tables."
+  value       = aws_glue_catalog_database.this.name
+}
+
+output "athena_workgroups" {
+  description = "Athena workgroups by persona."
+  value       = { for k, w in aws_athena_workgroup.this : k => w.name }
+}

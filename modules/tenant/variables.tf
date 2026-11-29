@@ -66,3 +66,15 @@ variable "powertools_version" {
   type        = string
   default     = "3.41.0"
 }
+
+variable "athena_bytes_scanned_cutoff" {
+  description = "Per-query bytes-scanned limit enforced by every workgroup (cost guardrail). 1 GiB ~ US$0.005 per query; the whole dataset is far smaller."
+  type        = number
+  default     = 1073741824
+}
+
+variable "max_quarantine_ratio" {
+  description = "Share of invalid rows in a route above which the transform fails without touching curated data."
+  type        = number
+  default     = 0.05
+}

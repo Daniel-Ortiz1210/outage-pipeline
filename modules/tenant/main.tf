@@ -17,11 +17,15 @@ locals {
   partition  = data.aws_partition.current.partition
 
   # Per-bucket settings. expire_days = null means objects are kept.
+  # prefix_expiry: extra rules for transient prefixes inside a bucket.
   buckets = {
-    raw            = { expire_days = null } # landing zone: immutable, every run kept
-    curated        = { expire_days = null } # analytical tables (Iceberg)
-    athena-results = { expire_days = var.athena_results_retention_days }
-    audit          = { expire_days = var.audit_log_retention_days } # data-event trail
+    raw = { expire_days = null, prefix_expiry = {} } # landing zone: immutable, every run kept
+    curated = {                                      # analytical tables (Iceberg)
+      expire_days   = null
+      prefix_expiry = { "staging/" = 7, "quarantine/" = 90 } # per-run working files
+    }
+    athena-results = { expire_days = var.athena_results_retention_days, prefix_expiry = {} }
+    audit          = { expire_days = var.audit_log_retention_days, prefix_expiry = {} } # data-event trail
   }
 
   data_trail_name = "${local.name}-data-events"

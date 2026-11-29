@@ -17,3 +17,15 @@ output "eia_secret_name" {
 output "extract_function_name" {
   value = module.tenant.extract_function_name
 }
+
+output "transform_function_name" {
+  value = module.tenant.transform_function_name
+}
+
+output "glue_database" {
+  value = module.tenant.glue_database
+}
+
+output "athena_workgroups" {
+  value = module.tenant.athena_workgroups
+}
