@@ -66,4 +66,9 @@ Observed on 2026-11-27: data endpoints returned 504 for every call over several
 minutes while `/v2/nuclear-outages/` metadata returned 200 — a health check against
 metadata alone would report the API as healthy when it isn't.
 
+## Authentication
+The key is accepted in the `X-Api-Key` header (API Umbrella), verified 2026-11-28 with a
+header-only request → 200. The client never puts it in the query string, so it can't leak
+through logged URLs, proxy logs or exception messages.
+
 **Lesson:** `DEMO_KEY` is shared and exhausted almost immediately; never use it in the pipeline.

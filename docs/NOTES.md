@@ -67,3 +67,17 @@ this log records what was generated vs. written by hand, and what AI got wrong.
   3. State: all four layers in S3, no local state left (the bootstrap migration left
      an empty `terraform.tfstate` + pre-migration backup locally; removed, S3 is the
      versioned source of truth).
+- **Day 2 — Part 2 extraction.** EIA client + extract stage, all I/O injected so tests
+  run on the recorded fixtures with no AWS or network (37 tests). Decisions driven by the
+  API findings: pagination stops on a short/empty page; reconciliation is route-aware;
+  long `Retry-After` fails fast as `EiaThrottled`; the key goes in the `X-Api-Key` header
+  (verified it works) instead of the URL. Raw pages are written with `If-None-Match: *`;
+  a retried invocation with byte-identical content is accepted (SHA-256 checksum, since
+  the ETag isn't an MD5 under SSE-KMS), different content fails with `RawConflictError`.
+  - *Caught during design:* the first version made `_manifest.json` immutable too, so a
+    legitimate retry would fail on its own manifest (timestamp and request ids differ per
+    attempt). Pages stay immutable; the manifest is overwritable and versioned.
+  - *Tests verified to catch bugs:* replacing the short-page stop with "stop at
+    `total`" made 3 tests fail. Live smoke run (fake S3, real API, 2024-01-01..03):
+    us 3/3, generator 279/279, facility 162 rows vs `total` 279 — the facility bug again,
+    accepted by the route-aware rule.
