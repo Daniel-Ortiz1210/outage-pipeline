@@ -81,3 +81,15 @@ this log records what was generated vs. written by hand, and what AI got wrong.
     `total`" made 3 tests fail. Live smoke run (fake S3, real API, 2024-01-01..03):
     us 3/3, generator 279/279, facility 162 rows vs `total` 279 — the facility bug again,
     accepted by the route-aware rule.
+- **Day 2 — Part 2 extract deployed and run live** ([evidence](evidence/03-extract-live.txt)).
+  All three routes reconciled in acme-dev; a 2-month generator window proved real
+  pagination (5000 + 673 rows, stopped on the short page); a retried run_id was
+  idempotent; an IAM simulation shows the role can write only `raw/route=*`, cannot
+  delete, and is denied on the other tenant's bucket and secret. Second plan: no changes.
+  - *Incident:* first apply hit "Error acquiring the state lock". The `.tflock` in S3
+    showed an apply by the same user with no Terraform process alive and the state
+    object untouched since before the lock: a stale lock from an interrupted apply.
+    Released with `terraform force-unlock <ID>` only after those three checks.
+  - *Tooling:* a Makefile edit with heavily escaped JSON quoting was blocked by the
+    agent's safety check (it couldn't parse the command); rewritten with `jq -n`,
+    which also fixed an inverted START/END condition in the first draft.

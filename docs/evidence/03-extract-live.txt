@@ -1,0 +1,40 @@
+Part 2 — extract stage, live run in acme-dev (2026-11-29 05:56 UTC, account 201374458684)
+
+== Manual invocation per route, window 2024-01-01..2024-01-07 (make invoke-extract)
+us         pages=1  rows_stored=7     api_total=7     rule rows == api_total   -> reconciled
+facility   pages=1  rows_stored=378   api_total=651   rule rows <= api_total   -> reconciled
+generator  pages=1  rows_stored=651   api_total=651   rule rows == api_total   -> reconciled
+(facility: 7 days x 54 plants = 378 real rows; the API reports the generator count, see docs/eia-api.md)
+
+== Real pagination: generator 2024-01-01..2024-03-01 (run_id verify-paging)
+{"pages":2,"rows_stored":5673,"api_total":5673}
+s3://op-acme-dev-raw-201374458684/route=generator/run_id=verify-paging/
+  _manifest.json        377 B
+  page=00001.json   1154443 B   (5000 rows)
+  page=00002.json    156309 B   (673 rows, short page -> stop)
+manifest: {"pages":2,"rows_stored":5673,"api_total":5673,"reconciled":true,"rule":"rows == api_total"}
+head-object page=00002.json: aws:kms  <tenant CMK alias/op-acme-dev>
+
+== Retry with the same run_id (verify-retry) is idempotent
+{"attempt":1,"rows_stored":7,"error":null}
+{"attempt":2,"rows_stored":7,"error":null}
+
+== Bad input rejected before any API call or write
+{"errorType":"ExtractInputError","errorMessage":"invalid run_id '../escape'"}
+
+== IAM simulation of role op-acme-dev-extract
+op-acme-dev-raw/route=us/x.json        PutObject:allowed  GetObject:allowed  DeleteObject:implicitDeny
+op-acme-dev-raw/other/x.json           PutObject:deny     GetObject:deny     DeleteObject:deny
+op-acme-dev-curated/x                  PutObject:deny     GetObject:deny     DeleteObject:deny
+op-globex-prod-raw/route=us/x.json     PutObject:deny     GetObject:deny     DeleteObject:deny   (cross-tenant)
+secret op-acme-dev/eia-api-key         GetSecretValue:allowed
+secret op-globex-prod/eia-api-key      GetSecretValue:implicitDeny                               (cross-tenant)
+
+== Structured log line (Powertools), CloudWatch /aws/lambda/op-acme-dev-extract
+{"level":"INFO","message":"extract complete","service":"outage-extract","run_id":"manual-20261129T055634Z",
+ "route":"us","correlation_id":"1664d598-...","pages":1,"rows_stored":7,"api_total":7,
+ "raw_prefix":"s3://op-acme-dev-raw-201374458684/route=us/run_id=manual-20261129T055634Z/"}
+
+== Second plan after apply
+make plan TENANT=acme-dev -> "No changes. Your infrastructure matches the configuration."
+(also shows the Lambda zip is built deterministically)
