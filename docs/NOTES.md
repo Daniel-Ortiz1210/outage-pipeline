@@ -93,3 +93,19 @@ this log records what was generated vs. written by hand, and what AI got wrong.
   - *Tooling:* a Makefile edit with heavily escaped JSON quoting was blocked by the
     agent's safety check (it couldn't parse the command); rewritten with `jq -n`,
     which also fixed an inverted START/END condition in the first draft.
+- **Day 3 — Part 2/3 transform + curated Iceberg** ([evidence](evidence/04-transform-live.txt)).
+  Transform Lambda types/validates/dedupes a run's raw pages and MERGEs them through Athena
+  into 4 Iceberg tables defined in Terraform (Glue open-table-format API), plus US09.
+  Verified live: replaying the same run and an overlapping window leave row count ==
+  distinct natural keys; lineage shows unchanged rows are not rewritten; US09 matches
+  EIA's percentOutage; national capacity == sum of generators. Second plan: no changes
+  after 9 Iceberg commits.
+  - *Anticipated drift:* every MERGE moves the table's `metadata_location` parameter, so
+    without `ignore_changes = [parameters]` each run would show up as drift in plan.
+  - *AI got wrong:* the verification one-liner piped `make invoke-transform` (which prints
+    an "invoking…" line) into `jq`; jq failed, SIGPIPE killed make *before* the invoke,
+    and the "replay" silently didn't happen. Caught because the output showed exit 141
+    instead of counts; re-run correctly. Lesson: check the exit code of verification
+    commands, not just the numbers that follow.
+  - Staging is JSON lines, not Parquet: it's transient (7-day lifecycle) and keeps the
+    Lambda dependency-free; the curated zone is Parquet inside Iceberg.
