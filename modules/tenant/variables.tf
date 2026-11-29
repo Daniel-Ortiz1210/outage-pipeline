@@ -48,3 +48,21 @@ variable "audit_log_retention_days" {
   type        = number
   default     = 90
 }
+
+variable "lookback_days" {
+  description = "Trailing window re-read on each scheduled run. EIA publishes with a 1-2 day lag and may revise recent days; the MERGE makes re-reads idempotent."
+  type        = number
+  default     = 7
+}
+
+variable "lambda_log_retention_days" {
+  description = "Retention of the pipeline Lambda log groups."
+  type        = number
+  default     = 30
+}
+
+variable "powertools_version" {
+  description = "Pinned Powertools for AWS Lambda (Python) version, resolved to the regional layer ARN."
+  type        = string
+  default     = "3.41.0"
+}

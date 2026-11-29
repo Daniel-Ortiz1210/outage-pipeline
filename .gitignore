@@ -31,6 +31,7 @@ htmlcov/
 
 # --- Build artifacts (Lambda packages) ---
 build/
+.build/
 dist/
 *.zip
 

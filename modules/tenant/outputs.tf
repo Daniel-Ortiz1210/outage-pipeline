@@ -27,3 +27,8 @@ output "eia_secret_name" {
   description = "Name of the EIA API key secret (used by make put-secret)."
   value       = aws_secretsmanager_secret.eia_api_key.name
 }
+
+output "extract_function_name" {
+  description = "Extract stage Lambda."
+  value       = aws_lambda_function.extract.function_name
+}

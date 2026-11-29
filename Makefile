@@ -5,6 +5,7 @@
 #   make apply TENANT=acme-dev
 #   make put-secret TENANT=acme-dev   load EIA key from .env into Secrets Manager
 #   make destroy TENANT=acme-dev
+#   make invoke-extract TENANT=acme-dev ROUTE=us [START=2024-01-01 END=2024-01-31]
 SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
 
@@ -27,10 +28,10 @@ TFVARS       = tenants/$(TENANT).tfvars
 TF_TENANT    = cd deploy && TF_DATA_DIR=.terraform/$(TENANT) terraform
 
 .PHONY: help bootstrap shared-init shared-plan shared-apply shared-destroy \
-        check-tenant init plan apply destroy put-secret fmt validate lint test
+        check-tenant init plan apply destroy put-secret invoke-extract fmt validate lint test
 
 help:
-	@sed -n '2,8p' Makefile
+	@sed -n '2,9p' Makefile
 
 bootstrap:
 	./bootstrap/bootstrap.sh
@@ -75,6 +76,19 @@ put-secret: check-tenant
 	  printf '%s' "$$key" | aws secretsmanager put-secret-value \
 	    --secret-id "op-$(TENANT)/eia-api-key" --secret-string file:///dev/stdin \
 	    --query '{secret:Name,version:VersionId}' --output table
+
+# Manual run of the extract stage for one route (the Operator path until the
+# state machine exists). Result printed here; logs go to CloudWatch.
+ROUTE ?= us
+invoke-extract: check-tenant
+	@mkdir -p build; payload="$$(jq -cn --arg r "$(ROUTE)" --arg s "$(START)" --arg e "$(END)" \
+	    --arg id "manual-$$(date -u +%Y%m%dT%H%M%SZ)" \
+	    '{run_id:$$id, route:$$r} + (if $$s != "" then {start:$$s} else {} end) + (if $$e != "" then {end:$$e} else {} end)')"; \
+	  echo "invoking op-$(TENANT)-extract with $$payload"; \
+	  aws lambda invoke --function-name "op-$(TENANT)-extract" \
+	    --cli-binary-format raw-in-base64-out --cli-read-timeout 310 \
+	    --payload "$$payload" build/invoke-result.json >/dev/null; \
+	  jq . build/invoke-result.json
 
 # ---------------------------------------------------------------- quality
 fmt:

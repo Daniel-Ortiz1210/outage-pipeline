@@ -56,6 +56,25 @@ data "aws_iam_policy_document" "kms" {
       values   = [local.data_trail_arn]
     }
   }
+
+  # CloudWatch Logs encrypts this tenant's Lambda log groups. The encryption
+  # context names the log group, so the key can't be used for any other one.
+  statement {
+    sid = "CloudWatchLogsEncrypt"
+    actions = [
+      "kms:Encrypt*", "kms:Decrypt*", "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:Describe*",
+    ]
+    resources = ["*"]
+    principals {
+      type        = "Service"
+      identifiers = ["logs.${local.region}.amazonaws.com"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "kms:EncryptionContext:aws:logs:arn"
+      values   = ["arn:${local.partition}:logs:${local.region}:${local.account_id}:log-group:/aws/lambda/${local.name}-*"]
+    }
+  }
 }
 
 resource "aws_kms_key" "tenant" {
