@@ -229,6 +229,8 @@ def handler(event: dict, context: Any) -> dict:
         end,
         log=logger,
     )
-    emit({"RowsStored": result["rows_stored"], "Pages": result["pages"]}, route=result["route"])
+    # Each metric name x dimension set is a billed custom metric (US$0.30/month):
+    # only what alarms and the dashboard use. Everything else is in the logs.
+    emit({"RowsStored": result["rows_stored"]}, route=result["route"])
     logger.info("extract complete", extra=result)
     return result

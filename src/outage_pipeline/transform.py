@@ -349,9 +349,7 @@ def handler(event: dict, context: Any) -> dict:
         routes,
         max_quarantine_ratio=float(os.environ.get("MAX_QUARANTINE_RATIO", "0.05")),
         log=logger,
-        emit_counts=lambda route, c: emit(
-            {"RowsValid": c["rows_valid"], "RowsQuarantined": c["rows_quarantined"]}, route=route
-        ),
+        emit_counts=lambda route, c: emit({"RowsQuarantined": c["rows_quarantined"]}, route=route),
     )
     logger.info("transform complete", extra=result)
     return result
