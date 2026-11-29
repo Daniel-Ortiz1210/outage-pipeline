@@ -30,3 +30,6 @@ ignore = ["S101"] # assert is how pytest works
 
 [tool.ruff.lint.per-file-ignores]
 "src/outage_pipeline/common/eia.py" = ["S310"] # URL scheme is fixed to https in code
+# Only run_id is interpolated, validated against an allow-list (no quotes) in
+# _check_run_id; identifiers come from code constants.
+"src/outage_pipeline/transform.py" = ["S608"]
