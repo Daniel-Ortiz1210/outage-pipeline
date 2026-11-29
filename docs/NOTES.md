@@ -109,3 +109,15 @@ this log records what was generated vs. written by hand, and what AI got wrong.
     commands, not just the numbers that follow.
   - Staging is JSON lines, not Parquet: it's transient (7-day lifecycle) and keeps the
     Lambda dependency-free; the curated zone is Parquet inside Iceberg.
+- **Day 3 — Part 2 orchestration** ([evidence](evidence/05-orchestration-live.txt)). Step
+  Functions Standard (JSONata) validated with `validate-state-machine-definition` before
+  any apply; daily Scheduler + Operator trigger; DLQ; `outage.run.completed` v1 on a custom
+  bus with a sample subscriber. A forced failure followed the expected path (no retries for
+  a non-retryable error) and both SUCCEEDED and FAILED events reached the subscriber.
+  - *AI got wrong (caught by the live failure test):* an impossible date (2024-02-31)
+    passed the regex and surfaced as a bare `ValueError` instead of `ExtractInputError`.
+    The unit test had been written to accept either type, so it hid the bug. Fixed the
+    code and made the test require the exact class: the error name is the contract with
+    Step Functions' Retry/Catch and with the Operator.
+  - Dropped the CMK on the state machine during design: it would need KMS grants on every
+    principal that starts or reads a run, to protect only ids and counts.

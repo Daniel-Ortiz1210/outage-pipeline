@@ -1,0 +1,27 @@
+Part 2 — orchestration, DLQ and completion event, live (2026-11-29, account 201374458684)
+
+== Successful run, acme-dev (make trigger TENANT=acme-dev, default window)
+run_id manual-20261129T064756Z  status=SUCCEEDED  window 2026-11-22..2026-11-29
+rows_per_route {"us":4,"facility":220,"generator":380}; curated: all valid, 0 quarantined, 0 duplicates
+
+== Forced failure, acme-dev (START=2024-02-31: invalid input, not retryable)
+state path: Init -> Extract -> ExtractRoute x3 (no retries) -> SendToDLQ -> PublishFailure -> RunFailed
+first attempt:  error "ValueError"        <- bug found here (bare exception, see NOTES)
+after the fix:  error "ExtractInputError"
+DLQ message: {"run_id":"manual-20261129T064828Z","failed_step":"extract","error":"ValueError",
+              "cause":"{\"errorMessage\":\"day is out of range for month\",...}","window":{"start":"2024-02-31","end":"2024-03-01"}}
+
+== Events received by the sample subscriber (rule -> SQS op-acme-dev-run-events)
+{"detail-type":"outage.run.completed","status":"FAILED","run_id":"manual-20261129T064828Z","failed_step":"extract","error":"ValueError","rows":{}}
+{"detail-type":"outage.run.completed","status":"SUCCEEDED","run_id":"manual-20261129T064756Z","failed_step":null,"error":null,"rows":{"us":4,"facility":220,"generator":380}}
+
+== Successful run, globex-prod
+run_id manual-20261129T065455Z  status=SUCCEEDED  window 2026-11-22..2026-11-29  rows {"us":4,"facility":220,"generator":380}
+
+== Daily schedules
+op-acme-dev-daily     ENABLED  cron(0 6 * * ? *)  (UTC)
+op-globex-prod-daily  ENABLED  cron(0 6 * * ? *)  (UTC)
+
+== Second plan after apply
+acme-dev:    No changes.
+globex-prod: No changes.
