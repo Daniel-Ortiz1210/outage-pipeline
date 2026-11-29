@@ -131,5 +131,7 @@ def test_window_accepts_explicit_backfill():
     [{"start": "2024-02-31"}, {"start": "yesterday"}, {"start": "2024-02-01", "end": "2024-01-01"}],
 )
 def test_window_rejects_bad_dates(event):
-    with pytest.raises((ExtractInputError, ValueError)):
+    # Exactly ExtractInputError: its name is what Step Functions and the
+    # Operator see (a bare ValueError slipped through here once).
+    with pytest.raises(ExtractInputError):
         resolve_window(event, dt.date(2026, 11, 28), 7)

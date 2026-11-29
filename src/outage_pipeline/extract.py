@@ -123,7 +123,10 @@ def resolve_window(event: dict, today: dt.date, lookback_days: int) -> tuple[str
     for name, value in (("start", start), ("end", end)):
         if not DATE_RE.match(str(value)):
             raise ExtractInputError(f"{name} must be YYYY-MM-DD, got {value!r}")
-        dt.date.fromisoformat(value)  # rejects 2024-02-31
+        try:
+            dt.date.fromisoformat(value)
+        except ValueError as e:  # 2024-02-31 passes the regex but isn't a date
+            raise ExtractInputError(f"{name} {value!r}: {e}") from None
     if start > end:
         raise ExtractInputError(f"start {start} is after end {end}")
     return start, end
