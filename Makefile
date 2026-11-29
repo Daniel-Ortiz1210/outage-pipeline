@@ -29,7 +29,7 @@ TFVARS       = tenants/$(TENANT).tfvars
 # tenant's initialised backend and apply against the wrong state.
 TF_TENANT    = cd deploy && TF_DATA_DIR=.terraform/$(TENANT) terraform
 
-.PHONY: help bootstrap shared-init shared-plan shared-apply shared-destroy \
+.PHONY: help bootstrap bootstrap-destroy shared-init shared-plan shared-apply shared-destroy \
         check-tenant init plan apply destroy put-secret invoke-extract invoke-transform run trigger fmt validate lint test
 
 help:
@@ -37,6 +37,9 @@ help:
 
 bootstrap:
 	./bootstrap/bootstrap.sh
+
+bootstrap-destroy: # last step of a full teardown
+	./bootstrap/destroy.sh
 
 # ---------------------------------------------------------------- shared
 shared-init:
