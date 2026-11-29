@@ -6,7 +6,8 @@
 #   make put-secret TENANT=acme-dev   load EIA key from .env into Secrets Manager
 #   make destroy TENANT=acme-dev
 #   make invoke-extract TENANT=acme-dev ROUTE=us [START=2024-01-01 END=2024-01-31]
-#   make run TENANT=acme-dev [START=... END=...]  extract all routes + transform
+#   make trigger TENANT=acme-dev [START=... END=...]  run the pipeline (Operator)
+#   make run TENANT=acme-dev [START=... END=...]  stages by hand, no state machine
 SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
 
@@ -29,10 +30,10 @@ TFVARS       = tenants/$(TENANT).tfvars
 TF_TENANT    = cd deploy && TF_DATA_DIR=.terraform/$(TENANT) terraform
 
 .PHONY: help bootstrap shared-init shared-plan shared-apply shared-destroy \
-        check-tenant init plan apply destroy put-secret invoke-extract invoke-transform run fmt validate lint test
+        check-tenant init plan apply destroy put-secret invoke-extract invoke-transform run trigger fmt validate lint test
 
 help:
-	@sed -n '2,10p' Makefile
+	@sed -n '2,11p' Makefile
 
 bootstrap:
 	./bootstrap/bootstrap.sh
@@ -102,7 +103,11 @@ invoke-transform: check-tenant
 	    --payload "$$payload" build/invoke-result.json >/dev/null; \
 	  jq . build/invoke-result.json
 
-# Whole pipeline by hand: extract every route under one run_id, then transform.
+# Operator trigger: start the state machine (same path as the daily schedule).
+trigger: check-tenant
+	./scripts/trigger_run.sh $(TENANT) $(if $(START),--start $(START)) $(if $(END),--end $(END)) --wait
+
+# Whole pipeline by hand, bypassing the state machine (debugging a stage): extract every route under one run_id, then transform.
 run: check-tenant
 	@id="$(or $(RUN_ID),manual-$$(date -u +%Y%m%dT%H%M%SZ))"; \
 	  for r in $(ROUTES); do $(MAKE) -s invoke-extract ROUTE=$$r RUN_ID=$$id; done; \

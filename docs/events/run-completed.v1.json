@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "outage-pipeline/events/run-completed/v1",
+  "title": "outage.run.completed v1",
+  "description": "The `detail` of the EventBridge event published on the bus op-<tenant>-<env>-events at the end of every pipeline run, success or failure. Envelope: source = \"outage-pipeline\", detail-type = \"outage.run.completed\". Compatibility rule: v1 only ever gains optional fields; removing or changing the meaning of a field means publishing v2 alongside v1. Subscribers should match on detail.version and ignore unknown fields.",
+  "type": "object",
+  "required": ["version", "status", "tenant", "environment", "run_id", "execution_arn", "window", "rows_per_route", "failed_step", "error"],
+  "properties": {
+    "version": { "const": "1" },
+    "status": { "enum": ["SUCCEEDED", "FAILED"] },
+    "tenant": { "type": "string", "examples": ["acme"] },
+    "environment": { "enum": ["dev", "staging", "prod"] },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+      "description": "Step Functions execution name; also the raw-zone prefix run_id=<run_id>."
+    },
+    "execution_arn": { "type": "string", "description": "Open in the console or pass to `aws stepfunctions redrive-execution`." },
+    "window": {
+      "type": "object",
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "type": "string", "format": "date" },
+        "end": { "type": "string", "format": "date" }
+      }
+    },
+    "rows_per_route": {
+      "type": "object",
+      "description": "Rows stored in the raw zone per route. Empty if extraction failed.",
+      "propertyNames": { "enum": ["us", "facility", "generator"] },
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    },
+    "api_total_per_route": {
+      "type": "object",
+      "description": "response.total reported by the EIA API per route (inflated on facility, see docs/eia-api.md).",
+      "additionalProperties": { "type": ["integer", "null"] }
+    },
+    "curated": {
+      "type": "object",
+      "description": "Transform counts per route: rows_in, rows_valid, rows_quarantined, duplicates_dropped. Empty if the transform did not complete.",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "rows_in": { "type": "integer" },
+          "rows_valid": { "type": "integer" },
+          "rows_quarantined": { "type": "integer" },
+          "duplicates_dropped": { "type": "integer" }
+        }
+      }
+    },
+    "failed_step": { "enum": [null, "extract", "transform", "publish"] },
+    "error": { "type": ["string", "null"], "description": "Error type, e.g. EiaAuthError, ReconciliationError, DataQualityError." }
+  },
+  "examples": [
+    {
+      "version": "1",
+      "status": "SUCCEEDED",
+      "tenant": "acme",
+      "environment": "dev",
+      "run_id": "manual-20261129T120000Z",
+      "execution_arn": "arn:aws:states:us-east-1:123456789012:execution:op-acme-dev-pipeline:manual-20261129T120000Z",
+      "window": { "start": "2026-11-22", "end": "2026-11-29" },
+      "rows_per_route": { "us": 6, "facility": 324, "generator": 558 },
+      "api_total_per_route": { "us": 6, "facility": 558, "generator": 558 },
+      "curated": { "us": { "rows_in": 6, "rows_valid": 6, "rows_quarantined": 0, "duplicates_dropped": 0 } },
+      "failed_step": null,
+      "error": null
+    }
+  ]
+}

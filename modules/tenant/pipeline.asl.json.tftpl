@@ -1,0 +1,236 @@
+{
+  "Comment": "Outage Pipeline run for ${name}: extract the three EIA routes in parallel, transform into curated Iceberg tables, announce the result. run_id = execution name.",
+  "QueryLanguage": "JSONata",
+  "StartAt": "Init",
+  "States": {
+    "Init": {
+      "Type": "Pass",
+      "Comment": "One window for every route. Input may set start/end (backfill) and routes; otherwise the trailing lookback window ending today (UTC).",
+      "Assign": {
+        "run_id": "{% $states.context.Execution.Name %}",
+        "start": "{% $exists($states.input.start) ? $states.input.start : $fromMillis($toMillis($now()) - ${lookback_days} * 86400000, '[Y0001]-[M01]-[D01]') %}",
+        "end": "{% $exists($states.input.end) ? $states.input.end : $fromMillis($toMillis($now()), '[Y0001]-[M01]-[D01]') %}",
+        "routes": "{% $exists($states.input.routes) ? $states.input.routes : ['us', 'facility', 'generator'] %}",
+        "extracted": [],
+        "curated": {},
+        "failed_step": null,
+        "error": null,
+        "cause": null
+      },
+      "Next": "Extract"
+    },
+
+    "Extract": {
+      "Type": "Map",
+      "Comment": "One extract invocation per route, in parallel (3 calls stay well inside EIA's rate limits).",
+      "Items": "{% $routes %}",
+      "MaxConcurrency": 3,
+      "ItemProcessor": {
+        "ProcessorConfig": { "Mode": "INLINE" },
+        "StartAt": "ExtractRoute",
+        "States": {
+          "ExtractRoute": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Arguments": {
+              "FunctionName": "${extract_arn}",
+              "Payload": {
+                "run_id": "{% $run_id %}",
+                "route": "{% $states.input %}",
+                "start": "{% $start %}",
+                "end": "{% $end %}"
+              }
+            },
+            "Output": "{% $states.result.Payload %}",
+            "TimeoutSeconds": 330,
+            "Retry": [
+              {
+                "Comment": "Transient: EIA 5xx/timeouts/429, Lambda service hiccups. Bad key, reconciliation and input errors are NOT here: retrying can't fix them.",
+                "ErrorEquals": [
+                  "EiaUpstreamError", "EiaThrottled", "States.Timeout",
+                  "Lambda.ServiceException", "Lambda.AWSLambdaException",
+                  "Lambda.SdkClientException", "Lambda.TooManyRequestsException"
+                ],
+                "IntervalSeconds": 30,
+                "MaxAttempts": 2,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "End": true
+          }
+        }
+      },
+      "Assign": { "extracted": "{% $states.result %}" },
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Assign": {
+            "failed_step": "extract",
+            "error": "{% $states.errorOutput.Error %}",
+            "cause": "{% $states.errorOutput.Cause %}"
+          },
+          "Next": "SendToDLQ"
+        }
+      ],
+      "Next": "Transform"
+    },
+
+    "Transform": {
+      "Type": "Task",
+      "Comment": "Reads only raw: on failure, redrive the execution and it resumes here without re-extracting.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": {
+        "FunctionName": "${transform_arn}",
+        "Payload": { "run_id": "{% $run_id %}", "routes": "{% $extracted %}" }
+      },
+      "Assign": { "curated": "{% $states.result.Payload.routes %}" },
+      "TimeoutSeconds": 630,
+      "Retry": [
+        {
+          "Comment": "Iceberg commit conflicts and Lambda service errors. Data quality and SQL errors fail fast.",
+          "ErrorEquals": [
+            "AthenaTransientError", "States.Timeout",
+            "Lambda.ServiceException", "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException", "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 20,
+          "MaxAttempts": 3,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Assign": {
+            "failed_step": "transform",
+            "error": "{% $states.errorOutput.Error %}",
+            "cause": "{% $states.errorOutput.Cause %}"
+          },
+          "Next": "SendToDLQ"
+        }
+      ],
+      "Next": "PublishSuccess"
+    },
+
+    "PublishSuccess": {
+      "Type": "Task",
+      "Comment": "outage.run.completed v1 (docs/events/run-completed.v1.json).",
+      "Resource": "arn:aws:states:::events:putEvents",
+      "Arguments": {
+        "Entries": [
+          {
+            "EventBusName": "${event_bus_name}",
+            "Source": "outage-pipeline",
+            "DetailType": "outage.run.completed",
+            "Detail": {
+              "version": "1",
+              "status": "SUCCEEDED",
+              "tenant": "${tenant}",
+              "environment": "${environment}",
+              "run_id": "{% $run_id %}",
+              "execution_arn": "{% $states.context.Execution.Id %}",
+              "window": { "start": "{% $start %}", "end": "{% $end %}" },
+              "rows_per_route": "{% $merge($extracted.{ route: rows_stored }) %}",
+              "api_total_per_route": "{% $merge($extracted.{ route: api_total }) %}",
+              "curated": "{% $curated %}",
+              "failed_step": null,
+              "error": null
+            }
+          }
+        ]
+      },
+      "Output": {
+        "run_id": "{% $run_id %}",
+        "window": { "start": "{% $start %}", "end": "{% $end %}" },
+        "rows_per_route": "{% $merge($extracted.{ route: rows_stored }) %}",
+        "curated": "{% $curated %}"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 3,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Assign": {
+            "failed_step": "publish",
+            "error": "{% $states.errorOutput.Error %}",
+            "cause": "{% $states.errorOutput.Cause %}"
+          },
+          "Next": "SendToDLQ"
+        }
+      ],
+      "End": true
+    },
+
+    "SendToDLQ": {
+      "Type": "Task",
+      "Comment": "Everything an Operator needs to diagnose and replay: run_id, step, error, original input.",
+      "Resource": "arn:aws:states:::sqs:sendMessage",
+      "Arguments": {
+        "QueueUrl": "${dlq_url}",
+        "MessageBody": {
+          "run_id": "{% $run_id %}",
+          "execution_arn": "{% $states.context.Execution.Id %}",
+          "failed_step": "{% $failed_step %}",
+          "error": "{% $error %}",
+          "cause": "{% $cause %}",
+          "window": { "start": "{% $start %}", "end": "{% $end %}" },
+          "input": "{% $states.context.Execution.Input %}"
+        }
+      },
+      "Retry": [
+        { "ErrorEquals": ["States.ALL"], "IntervalSeconds": 5, "MaxAttempts": 3, "BackoffRate": 2 }
+      ],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "PublishFailure" }],
+      "Next": "PublishFailure"
+    },
+
+    "PublishFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::events:putEvents",
+      "Arguments": {
+        "Entries": [
+          {
+            "EventBusName": "${event_bus_name}",
+            "Source": "outage-pipeline",
+            "DetailType": "outage.run.completed",
+            "Detail": {
+              "version": "1",
+              "status": "FAILED",
+              "tenant": "${tenant}",
+              "environment": "${environment}",
+              "run_id": "{% $run_id %}",
+              "execution_arn": "{% $states.context.Execution.Id %}",
+              "window": { "start": "{% $start %}", "end": "{% $end %}" },
+              "rows_per_route": "{% $count($extracted) > 0 ? $merge($extracted.{ route: rows_stored }) : {} %}",
+              "api_total_per_route": "{% $count($extracted) > 0 ? $merge($extracted.{ route: api_total }) : {} %}",
+              "curated": "{% $curated %}",
+              "failed_step": "{% $failed_step %}",
+              "error": "{% $error %}"
+            }
+          }
+        ]
+      },
+      "Retry": [
+        { "ErrorEquals": ["States.ALL"], "IntervalSeconds": 5, "MaxAttempts": 3, "BackoffRate": 2 }
+      ],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "RunFailed" }],
+      "Next": "RunFailed"
+    },
+
+    "RunFailed": {
+      "Type": "Fail",
+      "Comment": "Ends the execution as FAILED so the failed-runs alarm fires.",
+      "Error": "{% $exists($error) and $error != null ? $error : 'PipelineFailed' %}",
+      "Cause": "{% $string($failed_step) & ': ' & $string($cause) %}"
+    }
+  }
+}

@@ -78,3 +78,15 @@ variable "max_quarantine_ratio" {
   type        = number
   default     = 0.05
 }
+
+variable "schedule_expression" {
+  description = "When the daily refresh runs (EventBridge Scheduler expression, UTC)."
+  type        = string
+  default     = "cron(0 6 * * ? *)"
+}
+
+variable "schedule_enabled" {
+  description = "Turn the daily schedule on/off without destroying it (e.g. pause a tenant)."
+  type        = bool
+  default     = true
+}

@@ -29,3 +29,19 @@ output "glue_database" {
 output "athena_workgroups" {
   value = module.tenant.athena_workgroups
 }
+
+output "state_machine_arn" {
+  value = module.tenant.state_machine_arn
+}
+
+output "event_bus_name" {
+  value = module.tenant.event_bus_name
+}
+
+output "dlq_url" {
+  value = module.tenant.dlq_url
+}
+
+output "run_events_queue_url" {
+  value = module.tenant.run_events_queue_url
+}

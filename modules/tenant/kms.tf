@@ -57,7 +57,7 @@ data "aws_iam_policy_document" "kms" {
     }
   }
 
-  # CloudWatch Logs encrypts this tenant's Lambda log groups. The encryption
+  # CloudWatch Logs encrypts this tenant's Lambda and Step Functions log groups. The encryption
   # context names the log group, so the key can't be used for any other one.
   statement {
     sid = "CloudWatchLogsEncrypt"
@@ -72,7 +72,10 @@ data "aws_iam_policy_document" "kms" {
     condition {
       test     = "ArnLike"
       variable = "kms:EncryptionContext:aws:logs:arn"
-      values   = ["arn:${local.partition}:logs:${local.region}:${local.account_id}:log-group:/aws/lambda/${local.name}-*"]
+      values = [
+        "arn:${local.partition}:logs:${local.region}:${local.account_id}:log-group:/aws/lambda/${local.name}-*",
+        "arn:${local.partition}:logs:${local.region}:${local.account_id}:log-group:/aws/vendedlogs/states/${local.name}-*",
+      ]
     }
   }
 }
