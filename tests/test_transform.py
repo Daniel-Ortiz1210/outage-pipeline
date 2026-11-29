@@ -205,3 +205,19 @@ def test_run_id_cannot_inject_sql_or_paths(run_id):
     _, _, buckets, ath = make()
     with pytest.raises(TransformInputError):
         run_transform(buckets, ath, run_id, ["us"], now=NOW)
+
+
+def test_quality_counts_are_emitted_even_when_the_quality_gate_fails():
+    s3, _, buckets, ath = make()
+    seed_raw(s3, "us", "run-1", "us_page1")
+    page = json.loads(s3.objects[("raw", "route=us/run_id=run-1/page=00001.json")])
+    page["response"]["data"][0]["outage"] = "-5"
+    s3.objects[("raw", "route=us/run_id=run-1/page=00001.json")] = json.dumps(page).encode()
+    emitted = []
+    with pytest.raises(DataQualityError):
+        run_transform(
+            buckets, ath, "run-1", ["us"], now=NOW, emit_counts=lambda r, c: emitted.append((r, c))
+        )
+    assert emitted == [
+        ("us", {"rows_in": 3, "rows_valid": 2, "rows_quarantined": 1, "duplicates_dropped": 0})
+    ]

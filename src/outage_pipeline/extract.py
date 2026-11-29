@@ -26,6 +26,7 @@ from typing import Any
 from botocore.exceptions import ClientError
 
 from .common.eia import MAX_PAGE_SIZE, EiaClient
+from .common.metrics import emit
 from .common.routes import ROUTES, Route
 
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")  # becomes part of an S3 key
@@ -228,5 +229,6 @@ def handler(event: dict, context: Any) -> dict:
         end,
         log=logger,
     )
+    emit({"RowsStored": result["rows_stored"], "Pages": result["pages"]}, route=result["route"])
     logger.info("extract complete", extra=result)
     return result

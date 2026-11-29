@@ -12,6 +12,7 @@ dependencies = []
 dev = [
   "aws-lambda-powertools>=3.0",
   "boto3>=1.35",
+  "botocore[crt]>=1.35", # needed to read `aws login` credentials locally
   "pytest>=8.0",
   "ruff>=0.8",
 ]

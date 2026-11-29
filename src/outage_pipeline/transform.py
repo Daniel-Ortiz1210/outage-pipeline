@@ -22,6 +22,7 @@ from typing import Any
 
 from botocore.exceptions import ClientError
 
+from .common.metrics import emit
 from .common.routes import ROUTES, Route
 from .extract import RUN_ID_RE
 
@@ -272,6 +273,7 @@ def run_transform(
     max_quarantine_ratio: float = 0.05,
     now: dt.datetime | None = None,
     log: Any = None,
+    emit_counts: Any = None,
 ) -> dict:
     if not RUN_ID_RE.match(run_id or ""):
         raise TransformInputError(f"invalid run_id {run_id!r}")
@@ -300,6 +302,8 @@ def run_transform(
         }
         if log:
             log.info("route typed", extra={"route": name, **counts[name]})
+        if emit_counts:  # before the quality gate, so a failing run still reports it
+            emit_counts(name, counts[name])
         if ratio > max_quarantine_ratio:
             raise DataQualityError(
                 f"{name}: {len(typed.quarantined)}/{len(raw_rows)} rows invalid "
@@ -341,6 +345,9 @@ def handler(event: dict, context: Any) -> dict:
         routes,
         max_quarantine_ratio=float(os.environ.get("MAX_QUARANTINE_RATIO", "0.05")),
         log=logger,
+        emit_counts=lambda route, c: emit(
+            {"RowsValid": c["rows_valid"], "RowsQuarantined": c["rows_quarantined"]}, route=route
+        ),
     )
     logger.info("transform complete", extra=result)
     return result
