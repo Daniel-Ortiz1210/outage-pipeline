@@ -1,0 +1,170 @@
+# CI/CD for Outage Pipeline.
+#   pull request -> checks + terraform plan per tenant, posted on the PR (read-only role)
+#   push to main -> checks + apply acme-dev (environment "dev")
+#                   -> apply globex-prod after a required reviewer approves (environment "prod")
+# AWS access is OIDC only: each job exchanges its GitHub token for 1-hour credentials
+# of a role whose trust policy names this repository and the trigger. No AWS keys
+# exist in GitHub. The EIA API key is never handled by CI (see docs/DECISIONS.md #5).
+# Every third-party action is pinned to a full commit SHA (tags can be moved).
+name: ci-cd
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  AWS_REGION: us-east-1
+  TF_VERSION: 1.17.2
+  TF_IN_AUTOMATION: "1"
+
+jobs:
+  checks:
+    name: checks (secrets, format, lint, policy, tests)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gitleaks scans the whole history, not just the tip
+
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+
+      - name: terraform fmt
+        run: terraform fmt -recursive -check -diff
+      - name: terraform validate
+        run: make validate
+      - name: tflint
+        run: tflint --recursive
+      - name: checkov (every skip is justified inline)
+        run: uvx checkov==3.4.10 -d . --framework terraform --quiet --compact
+      - name: ruff
+        run: |
+          uv run ruff check src tests scripts
+          uv run ruff format --check src tests scripts
+      - name: unit tests
+        run: uv run pytest -q
+
+  plan:
+    name: plan ${{ matrix.tenant }}
+    needs: checks
+    # Same-repo PRs only: fork PRs get neither secrets nor an OIDC token.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write       # OIDC token for AWS
+      pull-requests: write  # plan comment
+    strategy:
+      fail-fast: false
+      matrix:
+        tenant: [acme-dev, globex-prod]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/op-ci-plan
+          role-session-name: gha-plan-${{ matrix.tenant }}-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: terraform plan
+        env:
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }} # sensitive in Terraform: shown as (sensitive value)
+        run: make ci-plan TENANT=${{ matrix.tenant }}
+      - name: comment the plan on the PR
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          TENANT: ${{ matrix.tenant }}
+        run: |
+          f="build/plan-${TENANT}.txt"
+          [[ -f "$f" ]] || echo "plan did not run: see the job log" > "$f"
+          summary="$(grep -E '^(Plan:|No changes\.)' "$f" | tail -1 || true)"
+          {
+            echo "### terraform plan · \`${TENANT}\` · ${summary:-see details}"
+            echo "<details><summary>full plan</summary>"
+            echo
+            echo '```'
+            tail -c 60000 "$f"
+            echo '```'
+            echo "</details>"
+          } > comment.md
+          gh pr comment "$PR" --body-file comment.md
+
+  deploy-dev:
+    name: apply acme-dev
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: dev # deployment branch policy: main only
+    concurrency:
+      group: deploy-acme-dev
+      cancel-in-progress: false # never cancel an apply halfway
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/op-ci-apply
+          role-session-name: gha-apply-acme-dev-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: terraform apply
+        env:
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+        run: make ci-apply TENANT=acme-dev
+
+  deploy-prod:
+    name: apply globex-prod
+    needs: deploy-dev # prod only after dev applied cleanly
+    runs-on: ubuntu-24.04
+    environment: prod # required reviewer + main only
+    concurrency:
+      group: deploy-globex-prod
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/op-ci-apply
+          role-session-name: gha-apply-globex-prod-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: terraform apply
+        env:
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+        run: make ci-apply TENANT=globex-prod
