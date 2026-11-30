@@ -69,7 +69,24 @@ def parse(m: dict) -> dict:
     }
 
 
+def load_profile_from_dotenv() -> None:
+    """Same rule as scripts/aws_env.sh: AWS_PROFILE/AWS_REGION from .env unless
+    already set. Nothing else is read from .env (never the EIA key)."""
+    env = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env")
+    if not os.path.exists(env):
+        return
+    for line in open(env, encoding="utf-8"):
+        key, _, value = line.strip().partition("=")
+        if key == "AWS_PROFILE" and not (
+            os.environ.get("AWS_PROFILE") or os.environ.get("AWS_ACCESS_KEY_ID")
+        ):
+            os.environ["AWS_PROFILE"] = value.strip().strip("\"'")
+        elif key == "AWS_REGION" and not os.environ.get("AWS_REGION"):
+            os.environ["AWS_REGION"] = value.strip().strip("\"'")
+
+
 def main() -> int:
+    load_profile_from_dotenv()
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

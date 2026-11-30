@@ -2,6 +2,7 @@
 # Runs one SQL statement in a tenant's Athena workgroup and prints the result
 # as TSV. Usage: scripts/athena_query.sh <deployment> <workgroup> "<sql>"
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/aws_env.sh" # AWS_PROFILE/AWS_REGION from .env unless already set
 dep="$1"; wg="$2"; sql="$3"
 db="op_${dep//-/_}"
 qid="$(aws athena start-query-execution --work-group "op-${dep}-${wg}" \

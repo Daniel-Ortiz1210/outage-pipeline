@@ -7,6 +7,7 @@
 #   variable AWS_ACCOUNT_ID   (used to build the CI role ARNs; not secret)
 #   secret   ALERT_EMAIL      read from .env and piped over stdin (never echoed)
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/aws_env.sh" # AWS_PROFILE/AWS_REGION from .env unless already set
 cd "$(dirname "$0")/.."
 repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 me="$(gh api user --jq .id)"

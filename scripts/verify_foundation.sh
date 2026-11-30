@@ -3,6 +3,7 @@
 # Terraform's own view: encryption, public access, tags, trails, secret, budget.
 # Usage: AWS_PROFILE=outage-admin scripts/verify_foundation.sh acme-dev globex-prod
 set -uo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/aws_env.sh" # AWS_PROFILE/AWS_REGION from .env unless already set
 export AWS_REGION="${AWS_REGION:-us-east-1}"
 A="$(aws sts get-caller-identity --query Account --output text)"
 FAIL=0

@@ -6,6 +6,7 @@
 #      (managed + inline, explicit Denies included) for representative actions
 #   AWS_PROFILE=outage-admin scripts/prove_ci_roles.sh
 set -uo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/aws_env.sh" # AWS_PROFILE/AWS_REGION from .env unless already set
 export AWS_REGION="${AWS_REGION:-us-east-1}"
 A="$(aws sts get-caller-identity --query Account --output text)"
 FAIL=0

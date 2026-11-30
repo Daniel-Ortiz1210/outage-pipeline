@@ -86,10 +86,70 @@ scripts/          trigger_run.sh, athena_query.sh, prove_denials.sh, replay_dlq.
 docs/             DECISIONS, RUNBOOK, NOTES, EIA API notes, event contract, evidence/
 ```
 
+## Authenticating to AWS (from zero)
+
+Everything here (Terraform, the `make` targets, the scripts) uses **short-lived
+credentials from a named AWS CLI profile**. No access keys are created or stored.
+
+**1. Install the AWS CLI v2** (≥ 2.32, which has `aws login`) and check it:
+```bash
+aws --version
+```
+
+**2. Create a profile and sign in.** `aws login` opens the browser, you sign in to the AWS
+console as usual (with MFA), and the CLI stores a session that renews itself in the
+background until it expires:
+```bash
+aws login --profile outage-admin      # first time: it asks for the region, answer us-east-1
+```
+This writes a `[profile outage-admin]` block with a `login_session` to `~/.aws/config`.
+Using IAM Identity Center instead? `aws configure sso --profile outage-admin` once, then
+`aws sso login --profile outage-admin`; everything below works the same way.
+
+**3. Check who you are:**
+```bash
+aws sts get-caller-identity --profile outage-admin    # prints your account and identity ARN
+```
+
+**4. Point the repo at the profile.** Put the profile in `.env` (git-ignored):
+```bash
+cp .env.example .env       # AWS_PROFILE=outage-admin, AWS_REGION=us-east-1
+```
+The `make` targets and every script in `scripts/` read `AWS_PROFILE` and `AWS_REGION` from
+`.env` when they are not set in your shell (only those two lines; the EIA key in `.env` is
+never loaded). A profile exported in the shell always wins, which is how persona
+profiles are used (see [Assuming a persona](#assuming-a-persona)):
+```bash
+scripts/athena_query.sh acme-dev analyst "SELECT count(*) FROM national_outages"           # as outage-admin (.env)
+AWS_PROFILE=op-acme-dev-viewer scripts/athena_query.sh acme-dev viewer "SELECT 1"          # as the viewer
+```
+For your own `aws` commands in a terminal, export it once per shell:
+`export AWS_PROFILE=outage-admin AWS_REGION=us-east-1`.
+
+**5. Python tools** (`scripts/replay_dlq.py`, tests) run through `uv`, which installs the
+extra dependency boto3 needs to read `aws login` sessions:
+```bash
+uv sync
+uv run python scripts/replay_dlq.py acme-dev
+```
+
+**6. When the session expires** (sessions are time-limited; you'll see the error below),
+sign in again with the same command: `aws login --profile outage-admin`.
+
+| Error | Cause | Fix |
+|---|---|---|
+| `Your session has expired. Please reauthenticate using 'aws login'` | the login session ran out | `aws login --profile outage-admin` |
+| `Unable to locate credentials` | no profile in the shell and no `.env` | create `.env` (step 4) or `export AWS_PROFILE=outage-admin` |
+| `The config profile (…) could not be found` | the name in `AWS_PROFILE`/`.env` doesn't match `~/.aws/config` | `aws configure list-profiles`, fix the name |
+| make: `Could not resolve the AWS account id` | expired session or no profile (the Makefile refuses to guess) | as the two rows above |
+| `MissingDependencyException … botocore[crt]` | Python run outside `uv` | `uv sync`, then `uv run python …` |
+| `AccessDenied` / `TABLE_NOT_FOUND` with a persona profile | the persona isn't allowed there (by design) or the wrong workgroup | check the persona table; viewer → `viewer` workgroup |
+| `ExpiredToken` on a persona profile | the 1-hour role session ended | run the command again: the CLI re-assumes the role from `outage-admin` (sign in again if that expired too) |
+
 ## Deploy from scratch
 
 **Prerequisites:** an AWS account and an identity with admin rights that uses short-lived
-credentials (`aws login`, IAM Identity Center or an assumed role: no access keys); a free
+credentials, set up as in [Authenticating to AWS](#authenticating-to-aws-from-zero) (no access keys); a free
 EIA API key ([register](https://www.eia.gov/opendata/register.php)); `terraform` ≥ 1.10,
 `aws` CLI v2, `jq`, `uv`, GNU `make`. Region: `us-east-1`.
 
@@ -170,7 +230,7 @@ AWS_PROFILE=op-acme-dev-viewer scripts/athena_query.sh acme-dev viewer "SELECT c
 AWS_PROFILE=op-acme-dev-operator scripts/trigger_run.sh acme-dev --wait                                          # works
 AWS_PROFILE=op-acme-dev-operator aws s3 ls s3://op-acme-dev-curated-<ACCOUNT_ID>/                                # AccessDenied
 ```
-(`make` targets read `AWS_PROFILE` from `.env`, so persona tests call the scripts directly.)
+(`AWS_PROFILE` exported in the shell overrides the one in `.env`.)
 
 | Persona | Can | Cannot (explicit Deny) |
 |---|---|---|

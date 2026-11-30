@@ -4,6 +4,7 @@
 # Without dates: the default trailing window. --wait polls until the run ends
 # and prints its status and output (or the error and the failed step).
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/aws_env.sh" # AWS_PROFILE/AWS_REGION from .env unless already set
 dep="${1:?usage: $0 <deployment> [--start D] [--end D] [--wait]}"; shift
 start="" end="" wait=0
 while [[ $# -gt 0 ]]; do

@@ -9,6 +9,7 @@
 #
 # Note: the operator check starts one real (small, us-only) pipeline run.
 set -uo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/aws_env.sh" # AWS_PROFILE/AWS_REGION from .env unless already set
 dep="${1:?usage: $0 <deployment> <other-deployment>}"
 other="${2:?usage: $0 <deployment> <other-deployment>}"
 export AWS_REGION="${AWS_REGION:-us-east-1}"
