@@ -144,6 +144,6 @@ validate:
 	   TF_DATA_DIR=.terraform/validate terraform validate -no-color) || exit 1; done
 lint:
 	tflint --recursive
-	checkov -d . --framework terraform --quiet --compact
+	uvx checkov==3.4.10 -d . --framework terraform --quiet --compact # same build as CI (the Homebrew one loads fewer checks)
 test:
 	uv run pytest -q

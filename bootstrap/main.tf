@@ -38,6 +38,10 @@ locals {
 # ---------------------------------------------------------------- state bucket
 
 resource "aws_s3_bucket" "state" {
+  #checkov:skip=CKV_AWS_145:Deliberately SSE-S3: this bucket is the root dependency of every layer; a CMK problem (policy, disabled key) would make every state unreadable. Access is controlled by IAM and the TLS-only bucket policy.
+  #checkov:skip=CKV_AWS_18:State reads/writes are API calls recorded by the account management trail; server access logs would need a second bucket for little gain.
+  #checkov:skip=CKV_AWS_144:Versioned; state is small and re-creatable from versions; cross-region replication adds a second bucket and cost.
+  #checkov:skip=CKV2_AWS_62:No consumer for S3 events on state files.
   bucket = local.state_bucket
   # force_destroy stays false: destroying the bootstrap while state files still
   # exist must fail loudly instead of silently deleting every tenant's state.

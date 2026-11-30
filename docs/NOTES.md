@@ -190,3 +190,20 @@ Every item has the details in the log below.
     drill; the human ran that step. Reasonable: it takes a tenant down on purpose.
   - SQS at-least-once delivery showed up live: a duplicate of an already-discarded DLQ
     message appeared later. RUNBOOK says to list again before declaring the DLQ empty.
+- **Day 4 — Part 4 CI/CD** ([evidence](evidence/08-ci.txt)). GitHub Actions workflow
+  (checks → plan per tenant on PRs → apply dev, then prod behind a required reviewer), OIDC
+  roles with exact-subject trust and explicit-Deny guardrails, actions pinned to SHAs.
+  GitHub never ran it: the owner's account is billing-locked ("job was not started"). Verified
+  instead: the checks job end to end with `act`, the plan target locally, and the roles'
+  trust (admin credentials and a forged token both denied) plus 33 permission simulations.
+  - *AI got wrong (caught by act):* local `make lint` used the Homebrew checkov build, which
+    loads fewer checks than the PyPI build CI uses — same version 3.4.10, 328 vs 401 checks.
+    The "0 failed" reported all week was incomplete: 23 findings (6 checks: access logging,
+    cross-region replication, S3 event notifications, KMS on state/trail buckets, trail to
+    CloudWatch Logs, secret rotation). Each is now an inline-justified skip, and `make lint`
+    runs the same `uvx checkov==3.4.10` as CI.
+  - *AI got wrong (wording):* the workflow and README claimed gitleaks scans "the full
+    history" in CI; gitleaks-action scans the commits of the push or PR. Full-history scans
+    run locally (pre-commit hook and before every push).
+  - Privacy before publishing: the commit author email was rewritten to the GitHub noreply
+    address and planning notes kept out of the history, before the first push.

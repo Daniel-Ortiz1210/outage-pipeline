@@ -9,6 +9,7 @@
 resource "aws_cloudtrail" "data_events" {
   #checkov:skip=CKV_AWS_67:Data events for this tenant's buckets are regional; the buckets exist only in this region. Multi-region management events are covered by the account trail (shared/).
   #checkov:skip=CKV_AWS_252:SNS notifications per log-file delivery are not consumed by anyone; operational alerting is built on CloudWatch alarms instead.
+  #checkov:skip=CKV2_AWS_10:Delivering data events to CloudWatch Logs adds ingestion cost with no metric filter or alarm consuming it; the audit record is in the tenant's encrypted audit bucket.
   name                          = local.data_trail_name
   s3_bucket_name                = aws_s3_bucket.this["audit"].id
   kms_key_id                    = aws_kms_key.tenant.arn
