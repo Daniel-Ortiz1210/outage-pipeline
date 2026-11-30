@@ -60,6 +60,23 @@ Every item has the details in the log below.
 - Forced failure and a real failure drill end to end: alert email, DLQ, diagnosis, replay
   ([05](evidence/05-orchestration-live.txt), [07](evidence/07-failure-drill.txt)).
 
+## History rewrites (disclosed)
+The brief asks not to rewrite history. It was rewritten four times, all on 2026-11-30, for
+privacy and attribution, never to hide or reshape work. Listed here so nothing looks hidden:
+
+| # | When | What changed | Why |
+|---|---|---|---|
+| 1 | Before the first push (repo not yet public) | `PLAN.md` removed from every commit (two had it), and the two commit-message lines that mentioned it | A private planning document (Spanish) was committed by mistake; it is now git-ignored |
+| 2 | Before the first push | Author/committer email on every commit changed to the GitHub `noreply` address | The repository is public; the personal email should not be in it |
+| 3 | After publication (force push of `main`; the repo was a few hours old, no forks) | `Co-Authored-By: Claude …` trailer lines removed from every commit message | Owner's choice of attribution. AI use is not hidden: it is described in full above |
+| 4 | After merging PR #1 (force push of `main`, one commit) | Author/committer email of GitHub's server-side merge commit changed to `noreply` | GitHub created it with the personal email; the account now keeps it private |
+
+What was **preserved**: every commit and its order (48 on `main`), each commit's changes
+(except removing `PLAN.md`), original author and commit dates (the first commit is still
+2026-11-27 00:45), and every commit message apart from the lines above. The rewrites were
+done with `git filter-branch` (index/env/message filters) and `git commit --amend`. The
+pre-rewrite objects were pruned locally so the removed file and email are gone for good.
+
 ## Log
 - **Day 1 — setup.** Repo scaffolding, git hygiene (`.gitignore` excludes state and
   `.env`), pre-commit with gitleaks to block secrets before they reach git.
