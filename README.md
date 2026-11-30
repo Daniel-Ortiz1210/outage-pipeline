@@ -11,6 +11,7 @@ immutable, merges them into curated Iceberg tables and announces the result as a
 - How it was built, what went wrong, how it was verified: [docs/NOTES.md](docs/NOTES.md)
 - What the EIA API actually does (and its bugs): [docs/eia-api.md](docs/eia-api.md)
 - Completion event contract: [docs/events/run-completed.v1.json](docs/events/run-completed.v1.json)
+- Stories added, left out, and next steps for a real rollout: [docs/PLATFORM.md](docs/PLATFORM.md)
 
 ## Architecture
 
@@ -83,7 +84,7 @@ src/outage_pipeline/   Lambda code: EIA client, extract, transform, EMF metrics
 tests/            unit tests against recorded API responses (tests/fixtures/)
 scripts/          trigger_run.sh, athena_query.sh, prove_denials.sh, replay_dlq.py,
                   setup_persona_profiles.sh, verify_foundation.sh, record_fixtures.sh
-docs/             DECISIONS, RUNBOOK, NOTES, EIA API notes, event contract, evidence/
+docs/             DECISIONS, RUNBOOK, NOTES, PLATFORM, EIA API notes, event contract, evidence/
 ```
 
 ## Authenticating to AWS (from zero)
