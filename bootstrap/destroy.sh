@@ -16,11 +16,21 @@ ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
 BUCKET="op-tfstate-${ACCOUNT}-${REGION}"
 echo "Account ${ACCOUNT} | region ${REGION} | state bucket ${BUCKET}"
 
-others="$(aws s3api list-objects-v2 --bucket "$BUCKET" --query 'Contents[].Key' --output text \
-  | tr '\t' '\n' | grep -v '^bootstrap/' | grep -v '^None$' || true)"
-if [[ -n "$others" ]]; then
-  echo "Refusing: other layers still have state in the bucket. Destroy them first:"
-  echo "$others" | sed 's/^/  /'
+# terraform destroy leaves an EMPTY state file behind, so the test is "does any
+# other layer's state still manage resources", not "does the file exist".
+blocking=""
+for key in $(aws s3api list-objects-v2 --bucket "$BUCKET" --query 'Contents[].Key' --output text \
+             | tr '\t' '\n' | grep -v '^bootstrap/' | grep -v '^None$' || true); do
+  case "$key" in
+    *.tflock) blocking+="  ${key} (a terraform run holds the lock)"$'\n' ;;
+    *.tfstate)
+      n="$(aws s3 cp "s3://${BUCKET}/${key}" - | jq '.resources | length')"
+      [[ "$n" == "0" ]] || blocking+="  ${key} (${n} resources)"$'\n' ;;
+  esac
+done
+if [[ -n "$blocking" ]]; then
+  echo "Refusing: other layers still manage resources. Destroy them first:"
+  printf '%s' "$blocking"
   echo "(make destroy TENANT=<each>, then make shared-destroy)"
   exit 1
 fi
