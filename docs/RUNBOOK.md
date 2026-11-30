@@ -17,6 +17,11 @@ Every alert email names the section of this runbook to open.
 
 Dashboard: CloudWatch → Dashboards → `op-<dep>`.
 
+**"OK" emails are not incidents.** Alarms also notify when they *return* to OK. Right after a
+fresh deploy, each alarm starts in `INSUFFICIENT_DATA`, and CloudWatch emails once when it
+first reaches OK (for `no-successful-run-26h`, after the first successful run). Expect one
+such email per alarm after every new deployment; only subjects with **ALARM** need action.
+
 ---
 
 ## A run failed
