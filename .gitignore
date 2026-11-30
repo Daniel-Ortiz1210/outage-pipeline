@@ -14,6 +14,8 @@ override.tf.json
 # NOTE: .terraform.lock.hcl IS committed (pins provider versions/hashes).
 
 # --- Secrets / local config ---
+# Private planning notes: never published.
+PLAN.md
 .env
 .env.*
 !.env.example
