@@ -10,6 +10,9 @@
 # Object Lock was rejected: it would block the destroy the challenge requires.
 
 resource "aws_s3_bucket" "this" {
+  #checkov:skip=CKV_AWS_18:Object-level access to raw/curated is recorded by the tenant's CloudTrail data-event trail (who read or wrote which object); server access logs would duplicate it and need another bucket.
+  #checkov:skip=CKV_AWS_144:Cross-region replication doubles storage cost for public data that can be re-downloaded from EIA; versioning covers accidental overwrites and deletes.
+  #checkov:skip=CKV2_AWS_62:No consumer for S3 events: the pipeline is orchestrated by Step Functions, not by object notifications.
   for_each      = local.buckets
   bucket        = "${local.name}-${each.key}-${local.account_id}"
   force_destroy = var.force_destroy

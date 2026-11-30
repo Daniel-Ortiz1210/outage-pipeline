@@ -56,6 +56,10 @@ resource "aws_s3_account_public_access_block" "this" {
 # ------------------------------------------------- management-event trail
 
 resource "aws_s3_bucket" "trail" {
+  #checkov:skip=CKV_AWS_145:SSE-S3 for account management logs, consistent with the trail itself (see CKV_AWS_35 below); private, TLS-only, versioned, account-wide Block Public Access.
+  #checkov:skip=CKV_AWS_18:This bucket only receives CloudTrail deliveries; logging access to the log bucket would need yet another bucket.
+  #checkov:skip=CKV_AWS_144:Cross-region replication of a test account's audit logs is out of the US$5 budget; production would ship them to a separate log-archive account instead.
+  #checkov:skip=CKV2_AWS_62:No consumer for S3 events on log deliveries.
   bucket = local.logs_bucket
   # Audit logs would normally be retained (force_destroy=false + Object Lock).
   # The challenge requires a destroy that leaves nothing billing behind, so the
@@ -176,6 +180,7 @@ resource "aws_s3_bucket_policy" "trail" {
 resource "aws_cloudtrail" "management" {
   #checkov:skip=CKV_AWS_35:Account management logs use SSE-S3 in a private, TLS-only, versioned bucket behind account-wide Block Public Access. Tenant data (and the tenant data-event trails) use per-tenant CMKs; a CMK here adds cost and a key-policy dependency without isolating anything.
   #checkov:skip=CKV_AWS_252:SNS notifications per log-file delivery are not consumed; alerting is built on CloudWatch alarms.
+  #checkov:skip=CKV2_AWS_10:Delivering the trail to CloudWatch Logs adds ingestion cost with no metric filter or alarm consuming it; logs are queried from S3 when needed.
   name                          = local.trail_name
   s3_bucket_name                = aws_s3_bucket.trail.id
   is_multi_region_trail         = true # API calls in any region are audited

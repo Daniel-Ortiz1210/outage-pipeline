@@ -16,21 +16,29 @@ SHELL := /bin/bash
 -include .env
 REGION      := $(or $(AWS_REGION),us-east-1)
 AWS_REGION  := $(REGION)
-export AWS_PROFILE AWS_REGION
+export AWS_REGION
 export TF_VAR_alert_emails = ["$(ALERT_EMAIL)"]
+
+# Locally a named profile (from .env); in CI there is none: OIDC credentials
+# arrive as environment variables. An empty AWS_PROFILE must not be exported,
+# the CLI would look for a profile named "".
+ifneq ($(strip $(AWS_PROFILE)),)
+export AWS_PROFILE
+PROFILE_ENV := AWS_PROFILE=$(AWS_PROFILE)
+endif
 
 # $(shell) does not inherit exported variables in GNU make 3.81 (the macOS
 # default), so the profile is passed explicitly. An empty account id would
 # silently target a bucket named "op-tfstate--<region>", hence the guard.
-ACCOUNT      = $(shell AWS_PROFILE=$(AWS_PROFILE) aws sts get-caller-identity --query Account --output text 2>/dev/null)
-STATE_BUCKET = op-tfstate-$(or $(ACCOUNT),$(error Could not resolve the AWS account id. Run: aws login --profile $(AWS_PROFILE)))-$(REGION)
+ACCOUNT      = $(shell $(PROFILE_ENV) aws sts get-caller-identity --query Account --output text 2>/dev/null)
+STATE_BUCKET = op-tfstate-$(or $(ACCOUNT),$(error Could not resolve the AWS account id: no valid AWS credentials (locally: aws login --profile <profile>)))-$(REGION)
 TFVARS       = tenants/$(TENANT).tfvars
 # Separate .terraform dir per tenant: switching TENANT can never reuse another
 # tenant's initialised backend and apply against the wrong state.
 TF_TENANT    = cd deploy && TF_DATA_DIR=.terraform/$(TENANT) terraform
 
 .PHONY: help bootstrap bootstrap-destroy shared-init shared-plan shared-apply shared-destroy \
-        check-tenant init plan apply destroy put-secret invoke-extract invoke-transform run trigger fmt validate lint test
+        check-tenant init plan apply destroy ci-plan ci-apply put-secret invoke-extract invoke-transform run trigger fmt validate lint test
 
 help:
 	@sed -n '2,11p' Makefile
@@ -72,6 +80,17 @@ apply: init
 
 destroy: init
 	$(TF_TENANT) destroy -input=false -var-file=$(TFVARS)
+
+# CI (GitHub Actions): non-interactive. ci-plan saves the plan text for the PR
+# comment; ci-apply applies exactly the plan it just computed.
+ci-plan: init
+	@mkdir -p build
+	$(TF_TENANT) plan -input=false -no-color -lock-timeout=120s -var-file=$(TFVARS) \
+	  -out=tfplan-$(TENANT) | tee ../build/plan-$(TENANT).txt
+
+ci-apply: init
+	$(TF_TENANT) plan -input=false -lock-timeout=120s -var-file=$(TFVARS) -out=tfplan-$(TENANT)
+	$(TF_TENANT) apply -input=false -lock-timeout=120s tfplan-$(TENANT)
 
 # Reads EIA_API_KEY from .env and pipes it via stdin: it never appears in the
 # process list, shell history, Terraform state or CI logs.
@@ -125,6 +144,6 @@ validate:
 	   TF_DATA_DIR=.terraform/validate terraform validate -no-color) || exit 1; done
 lint:
 	tflint --recursive
-	checkov -d . --framework terraform --quiet --compact
+	uvx checkov==3.4.10 -d . --framework terraform --quiet --compact # same build as CI (the Homebrew one loads fewer checks)
 test:
 	uv run pytest -q

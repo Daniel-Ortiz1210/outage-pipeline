@@ -9,3 +9,9 @@ variable "owner" {
   type        = string
   default     = "platform-team"
 }
+
+variable "github_repo" {
+  description = "GitHub repository (owner/name) whose workflows may assume the CI roles."
+  type        = string
+  default     = "Daniel-Ortiz1210/outage-pipeline"
+}

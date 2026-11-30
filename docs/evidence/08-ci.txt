@@ -1,0 +1,80 @@
+Part 4 — CI/CD verification without GitHub-hosted runs (2026-11-30)
+
+GitHub Actions did not start: "The job was not started because your account is locked due to a billing issue."
+(check run on PR #1, head 96d2e94). The workflow is verified here instead.
+
+== 1. checks job of .github/workflows/ci-cd.yml run locally with act (catthehacker/ubuntu:act-24.04)
+✅  Success - Set up job
+✅  Success - Main actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 [80.8135ms]
+| ✅ No leaks detected
+✅  Success - Main gitleaks [1.34953275s]
+⚙  Summary - <h1>No leaks detected ✅</h1>
+✅  Success - Main hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e [2.432380375s]
+✅  Success - Main terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 [1.2317725s]
+✅  Success - Main astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d [2.006052667s]
+✅  Success - Main terraform fmt [121.958ms]
+✅  Success - Main terraform validate [33.430945333s]
+✅  Success - Main tflint [309.328125ms]
+| Passed checks: 401, Failed checks: 0, Skipped checks: 53
+✅  Success - Main checkov (every skip is justified inline) [18.8991555s]
+✅  Success - Main ruff [2.809888292s]
+| 60 passed in 0.07s
+✅  Success - Main unit tests [924.332958ms]
+✅  Success - Post astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d [1.689155125s]
+✅  Success - Post terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 [115.692208ms]
+✅  Success - Complete job
+🏁  Job succeeded
+
+== 2. plan job's make target (make ci-plan), output as it would be posted on the PR
+acme-dev: Plan: 0 to add, 3 to change, 0 to destroy.  | lines containing '@' (alert email leak check): 0
+globex-prod: Plan: 0 to add, 3 to change, 0 to destroy.  | lines containing '@' (alert email leak check): 0
+
+== 3. CI roles: trust and permissions against the live account (scripts/prove_ci_roles.sh)
+CI role proof — account 201374458684 — 2026-11-30T20:17:36Z
+
+== Trust policies (who may assume)
+{"role":"op-ci-plan","action":"sts:AssumeRoleWithWebIdentity","federated":"arn:aws:iam::201374458684:oidc-provider/token.actions.githubusercontent.com","aud":"sts.amazonaws.com","sub":"repo:Daniel-Ortiz1210/outage-pipeline:pull_request"}
+{"role":"op-ci-apply","action":"sts:AssumeRoleWithWebIdentity","federated":"arn:aws:iam::201374458684:oidc-provider/token.actions.githubusercontent.com","aud":"sts.amazonaws.com","sub":["repo:Daniel-Ortiz1210/outage-pipeline:environment:dev","repo:Daniel-Ortiz1210/outage-pipeline:environment:prod"]}
+
+== Assuming without a GitHub OIDC token
+op-ci-plan  sts:AssumeRole with admin credentials (no web identity)                expect DENIED DENIED        
+op-ci-plan  sts:AssumeRoleWithWebIdentity with a forged token                      expect DENIED DENIED        
+op-ci-apply sts:AssumeRole with admin credentials (no web identity)                expect DENIED DENIED        
+op-ci-apply sts:AssumeRoleWithWebIdentity with a forged token                      expect DENIED DENIED        
+
+== op-ci-plan: describe everything, read no data
+ROLE        CHECK                                                                  EXPECT        GOT           RESULT
+plan        s3:GetBucketPolicy on the raw bucket (config)                          allowed       allowed       ok
+plan        kms:GetKeyPolicy on the tenant key                                     allowed       allowed       ok
+plan        lambda:GetFunction                                                     allowed       allowed       ok
+plan        s3:GetObject on the tenant state file                                  allowed       allowed       ok
+plan        s3:PutObject on the state lock                                         allowed       allowed       ok
+plan        s3:PutObject on the state file (plan never writes state)               denied        implicitDeny  ok
+plan        s3:GetObject raw page                                                  denied        explicitDeny  ok
+plan        s3:GetObject curated Parquet file                                      denied        explicitDeny  ok
+plan        kms:Decrypt with the tenant key                                        denied        explicitDeny  ok
+plan        secretsmanager:GetSecretValue (EIA key)                                denied        explicitDeny  ok
+plan        athena:GetQueryResults                                                 denied        explicitDeny  ok
+plan        logs:FilterLogEvents                                                   denied        explicitDeny  ok
+plan        sqs:ReceiveMessage on the DLQ                                          denied        explicitDeny  ok
+plan        iam:CreateRole (no writes at all)                                      denied        implicitDeny  ok
+
+== op-ci-apply: deploy tenants, within guardrails
+ROLE        CHECK                                                                  EXPECT        GOT           RESULT
+apply       iam:CreateRole for a tenant role                                       allowed       allowed       ok
+apply       lambda:UpdateFunctionCode                                              allowed       allowed       ok
+apply       kms:PutKeyPolicy on the tenant key                                     allowed       allowed       ok
+apply       s3:PutObject on the tenant state file                                  allowed       allowed       ok
+apply       secretsmanager:GetSecretValue (EIA key)                                denied        explicitDeny  ok
+apply       secretsmanager:PutSecretValue (EIA key)                                denied        explicitDeny  ok
+apply       iam:CreateUser                                                         denied        explicitDeny  ok
+apply       iam:CreateAccessKey                                                    denied        explicitDeny  ok
+apply       iam:UpdateAssumeRolePolicy on its own role                             denied        explicitDeny  ok
+apply       iam:AttachRolePolicy on op-ci-plan                                     denied        explicitDeny  ok
+apply       iam:DeleteOpenIDConnectProvider                                        denied        explicitDeny  ok
+apply       s3:DeleteBucket on the state bucket                                    denied        explicitDeny  ok
+apply       s3:PutBucketPolicy on the state bucket                                 denied        explicitDeny  ok
+apply       cloudtrail:StopLogging on the account trail                            denied        explicitDeny  ok
+apply       s3:PutAccountPublicAccessBlock                                         denied        explicitDeny  ok
+
+ALL CHECKS MATCH
