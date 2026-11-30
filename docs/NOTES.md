@@ -36,6 +36,11 @@ Every item has the details in the log below.
    Caught reading the plan; the variable is sensitive and subscriptions use `count`.
 9. **Misread a denial as an error**: Athena answers `TABLE_NOT_FOUND`, not AccessDenied,
    when Glue denies `GetTable`. Caught by the first `prove_denials` run.
+10. **Lint reported "0 failed" all week while CI's checkov finds 23**: the Homebrew build of
+    the same checkov version loads fewer checks. Caught by running the CI job locally with
+    `act`; findings justified inline, `make lint` now uses CI's build.
+11. **Docs overstated gitleaks in CI** ("full history"): it scans the push/PR commits.
+    Caught reading the gitleaks command in the `act` log.
 
 ## Verification beyond "apply succeeded"
 - Second `plan` = *No changes* after every apply, on every layer and tenant, including after

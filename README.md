@@ -285,6 +285,7 @@ Actual cost for the challenge week: _measured at the end of the week from Cost E
 | Orchestration: success, forced failure, DLQ, events | [05-orchestration-live.txt](docs/evidence/05-orchestration-live.txt) |
 | Persona denials, both tenants | [acme-dev](docs/evidence/06-denials-acme-dev.txt) · [globex-prod](docs/evidence/06-denials-globex-prod.txt) |
 | Failure drill: revoked key → alert → replay → resume | [07-failure-drill.txt](docs/evidence/07-failure-drill.txt) |
+| CI/CD: checks job via `act`, plan target, CI role trust and permissions | [08-ci.txt](docs/evidence/08-ci.txt) |
 
 ## Assumptions and known limitations
 
