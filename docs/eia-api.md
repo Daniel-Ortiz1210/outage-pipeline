@@ -17,7 +17,8 @@ Discovered from the metadata endpoints on 2026-11-27 (API version 2.1.14).
 ## Pagination
 - `offset` + `length`; max `length` is 5000 rows per request.
 - `response.total` reports the full row count for the query → used for reconciliation
-  (rows stored vs. API total). _To confirm: type (string vs int) once we have a key._
+  (rows stored vs. API total). It arrives as a **string** (`"93"`), and it is wrong on the
+  facility route (see below), so reconciliation is route-aware.
 - A stable `sort` (by `period` then facets) is required so pages don't shift between requests.
 
 ## Data shape (from recorded fixtures)
