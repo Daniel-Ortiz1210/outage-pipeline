@@ -82,7 +82,7 @@ deploy/           the single root for every tenant; deploy/tenants/<name>.tfvars
 src/outage_pipeline/   Lambda code: EIA client, extract, transform, EMF metrics
 tests/            unit tests against recorded API responses (tests/fixtures/)
 scripts/          trigger_run.sh, athena_query.sh, prove_denials.sh, replay_dlq.py,
-                  verify_foundation.sh, record_fixtures.sh
+                  setup_persona_profiles.sh, verify_foundation.sh, record_fixtures.sh
 docs/             DECISIONS, RUNBOOK, NOTES, EIA API notes, event contract, evidence/
 ```
 
@@ -206,7 +206,23 @@ make apply TENANT=initech-prod && make put-secret TENANT=initech-prod
 ## Assuming a persona
 
 Each tenant has three roles, assumable by identities of the account with a 1-hour STS
-session. Add profiles to `~/.aws/config` (replace the account id and deployment):
+session. You use them through AWS CLI profiles whose `source_profile` is your admin
+profile; the CLI assumes the role (and renews it) for you.
+
+**Option A — automatic (recommended).** Signed in as in
+[Authenticating to AWS](#authenticating-to-aws-from-zero), run:
+```bash
+scripts/setup_persona_profiles.sh --check
+```
+It reads the account you are signed in to (`sts get-caller-identity`) and writes
+`op-<deployment>-<persona>` profiles for every deployment in `deploy/tenants/` (or only the
+ones you pass: `scripts/setup_persona_profiles.sh acme-dev`). It uses `aws configure set`, so
+it can be re-run safely and leaves your other profiles untouched. `--check` assumes each
+role to prove it works (a tenant not deployed yet shows `CANNOT assume yet`); `--dry-run`
+only prints what it would write.
+
+**Option B — manual.** Add the profiles to `~/.aws/config` yourself (replace the account id
+and deployment):
 ```ini
 [profile op-acme-dev-analyst]
 role_arn       = arn:aws:iam::<ACCOUNT_ID>:role/op-acme-dev-analyst
