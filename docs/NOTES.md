@@ -41,6 +41,9 @@ Every item has the details in the log below.
     `act`; findings justified inline, `make lint` now uses CI's build.
 11. **Docs overstated gitleaks in CI** ("full history"): it scans the push/PR commits.
     Caught reading the gitleaks command in the `act` log.
+12. **Bootstrap teardown refused after a successful destroy**: its guard looked for other
+    layers' state *files*, but `terraform destroy` leaves empty ones behind. Caught by the
+    first real full teardown; the guard now checks for managed resources and locks.
 
 ## Verification beyond "apply succeeded"
 - Second `plan` = *No changes* after every apply, on every layer and tenant, including after
@@ -212,3 +215,12 @@ Every item has the details in the log below.
     run locally (pre-commit hook and before every push).
   - Privacy before publishing: the commit author email was rewritten to the GitHub noreply
     address and planning notes kept out of the history, before the first push.
+- **Day 4 — full destroy and redeploy from the README** ([evidence](evidence/09-destroy-redeploy.txt)).
+  Destroyed tenants → shared → bootstrap; an account audit found nothing left except the two
+  KMS keys in their (unbilled) 7-day deletion window. Redeployed from scratch following the
+  README, ran real runs (default window both tenants, 2024 and 2026 backfills), and re-ran
+  every check: second plan clean on all four layers, 59/59 foundation, 39/39 denials each
+  way, CI roles 33/33, curated rows == distinct keys. Actual cost so far ≈ US$0.17.
+  - Authentication friction found by the human while re-running scripts: the Makefile read
+    the profile from `.env` but the scripts didn't. Added `scripts/aws_env.sh`, a README
+    section on signing in from zero, and `scripts/setup_persona_profiles.sh`.

@@ -348,7 +348,9 @@ Estimated monthly cost for **both** tenants with one daily run each (us-east-1 l
 The fixed cost is the KMS keys and secrets; usage cost is negligible at this data size
 (the whole history is ~100 MB). Each tenant has a US$5 budget with email alerts at 80%
 actual and 100% forecast, and every Athena workgroup cancels any query scanning > 1 GiB.
-Actual cost for the challenge week: _measured at the end of the week from Cost Explorer_.
+**Actual cost of the challenge** (Cost Explorer, usage before credits, Nov 27-30, both tenants
+plus the destroy/redeploy): **≈ US$0.17** — KMS US$0.11, Secrets Manager US$0.04, S3 US$0.01,
+Athena and CloudTrail < US$0.01. It was fully covered by the account's credits.
 
 ## Evidence
 
@@ -362,6 +364,7 @@ Actual cost for the challenge week: _measured at the end of the week from Cost E
 | Persona denials, both tenants | [acme-dev](docs/evidence/06-denials-acme-dev.txt) · [globex-prod](docs/evidence/06-denials-globex-prod.txt) |
 | Failure drill: revoked key → alert → replay → resume | [07-failure-drill.txt](docs/evidence/07-failure-drill.txt) |
 | CI/CD: checks job via `act`, plan target, CI role trust and permissions | [08-ci.txt](docs/evidence/08-ci.txt) |
+| Full destroy (account audit: nothing left) and redeploy from the README, re-verified | [09-destroy-redeploy.txt](docs/evidence/09-destroy-redeploy.txt) |
 
 ## Assumptions and known limitations
 

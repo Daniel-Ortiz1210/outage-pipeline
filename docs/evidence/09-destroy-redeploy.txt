@@ -1,0 +1,49 @@
+Full destroy and redeploy from the README (2026-11-30, account 201374458684)
+
+== Destroy (README "Destroy", in order)
+make destroy TENANT=acme-dev      -> done (state left with 0 resources)
+make destroy TENANT=globex-prod   -> done (state left with 0 resources)
+make shared-destroy               -> done (state left with 0 resources)
+make bootstrap-destroy            -> first attempt REFUSED: the guard tested for state files,
+                                     but terraform destroy leaves empty ones behind (bug, fixed in
+                                     0093b8d: the guard now checks for resources and locks)
+                                  -> second attempt: state moved local, bucket emptied (all
+                                     versions), destroyed
+
+== Account audit after destroy (nothing billable left)
+S3 buckets op-*: none          IAM roles op-*: none          GitHub OIDC provider: none
+Secrets op-*: none (incl. planned deletion)   Lambdas / state machines / schedules: none
+CloudTrail trails op-*: none   Log groups op-*: none   SNS / SQS / event buses: none
+Athena workgroups / Glue databases / budgets / dashboards / alarms: none
+Account S3 Block Public Access: removed (shared layer)   Local bootstrap state: none
+KMS: 2 customer keys PendingDeletion until 2026-12-07 (7-day window, not billed)
+
+== Redeploy from scratch (README "Deploy from scratch", steps 2-5)
+make bootstrap -> shared-apply -> apply acme-dev / globex-prod -> put-secret x2 -> confirm alert emails
+Alert subscriptions: op-acme-dev-alerts and op-globex-prod-alerts confirmed
+
+== Second plan after the redeploy (every layer)
+bootstrap: No changes.   shared: No changes.   acme-dev: No changes.   globex-prod: No changes.
+
+== Live foundation checks (scripts/verify_foundation.sh acme-dev globex-prod)
+59 PASS, 0 FAIL -> ALL CHECKS PASSED
+
+== Real runs after the redeploy (Step Functions)
+acme-dev manual-20261130T230935Z SUCCEEDED window=2026-11-23..2026-11-30 rows={"us":7,"facility":385,"generator":665} quarantined=0
+acme-dev manual-20261130T225625Z SUCCEEDED window=2026-11-23..2026-11-30 rows={"us":7,"facility":385,"generator":665} quarantined=0
+acme-dev manual-20261130T221844Z SUCCEEDED window=2024-01-01..2024-12-31 rows={"us":366,"facility":19764,"generator":34313} quarantined=0
+acme-dev manual-20261130T221159Z SUCCEEDED window=2026-11-23..2026-11-30 rows={"us":7,"facility":385,"generator":665} quarantined=0
+globex-prod manual-20261130T231008Z SUCCEEDED window=2026-11-23..2026-11-30 rows={"us":7,"facility":385,"generator":665} quarantined=0
+acme-dev manual-20261130T231051Z SUCCEEDED window=2026-01-01..2026-11-30 rows={"us":333,"facility":18315,"generator":31635} quarantined=0
+
+== Curated tables (acme-dev, analyst workgroup): rows == distinct natural keys
+_col0	_col1	_col2	_col3	_col4
+facility	38079	38079	2024-01-01	2026-11-30
+national	699	699	2024-01-01	2026-11-30
+us09	699	699	2024-01-01	2026-11-30
+generator	65948	65948	2024-01-01	2026-11-30
+
+== Access proofs re-run on the new deployment
+prove_denials acme-dev -> globex-prod: 39/39 ok, ALL CHECKS MATCH THE EXPECTED MATRIX
+prove_denials globex-prod -> acme-dev: 39/39 ok, ALL CHECKS MATCH THE EXPECTED MATRIX
+prove_ci_roles: 4 trust denials + 29 permission checks, ALL CHECKS MATCH
