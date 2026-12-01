@@ -194,8 +194,10 @@ EIA API key ([register](https://www.eia.gov/opendata/register.php)); `terraform`
    (`gh api repos/<owner>/<repo>/actions/oidc/customization/sub --jq .sub_claim_prefix`),
    `make bootstrap`, then `scripts/setup_github.sh` (environments, account id, alert email).
 
-After ~24 h (once AWS has seen the tags), set `activate_cost_allocation_tags = true` in
-`shared/` and `make shared-apply`, so each tenant's budget filter starts counting.
+Cost-allocation tags (`tenant`, `environment`, `owner`) are activated by `shared/` from
+`shared/terraform.tfvars`, so each tenant's budget filter counts. In a **brand-new account**
+set `activate_cost_allocation_tags = false` there for the first day (AWS only accepts tag
+keys it has already seen on billed resources, ~24 h), then back to `true` and `make shared-apply`.
 
 ### Add a tenant (US02)
 
@@ -395,8 +397,8 @@ Athena and CloudTrail < US$0.01. It was fully covered by the account's credits.
   job at larger scale.
 - **No VPC:** the functions only call the public EIA API and AWS endpoints; a NAT gateway
   (~US$32/month) would exceed the budget for no security gain on public data.
-- **Budgets by tag** read US$0 until the cost-allocation tags are activated (~24 h after
-  first deploy, see step 6).
+- **Budgets by tag** start counting from the day the cost-allocation tags are activated;
+  Cost Explorer data itself lags about 24 h.
 - **Alert emails** need a one-time confirmation click per recipient.
 - **Every push to `main` deploys**: a docs-only merge still runs the dev apply (a no-op) and
   opens a prod approval, which can be approved or rejected. Path filters would skip those,
