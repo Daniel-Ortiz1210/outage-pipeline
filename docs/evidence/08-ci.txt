@@ -78,3 +78,20 @@ apply       cloudtrail:StopLogging on the account trail                         
 apply       s3:PutAccountPublicAccessBlock                                         denied        explicitDeny  ok
 
 ALL CHECKS MATCH
+
+== 4. On GitHub, once the account was unblocked (2026-11-30 / 12-01 UTC)
+PR #2 (https://github.com/Daniel-Ortiz1210/outage-pipeline/pull/2), run 46544477847:
+  checks (secrets, format, lint, policy, tests): success
+  plan acme-dev:    success -> PR comment "terraform plan · acme-dev · No changes. Your infrastructure matches the configuration."
+  plan globex-prod: success -> PR comment "terraform plan · globex-prod · No changes. Your infrastructure matches the configuration."
+Merge to main, run 46546366321 (https://github.com/Daniel-Ortiz1210/outage-pipeline/actions/runs/46546366321):
+  checks: success
+  apply acme-dev (environment dev):     success  "No changes." / "Apply complete! Resources: 0 added, 0 changed, 0 destroyed."
+  apply globex-prod (environment prod): waited for review -> approved by the repo owner for "prod"
+                                        success  "No changes." / "Apply complete! Resources: 0 added, 0 changed, 0 destroyed."
+
+Found only by the real GitHub runs (not by act or IAM simulation), fixed before this result:
+  - trust used the classic OIDC subject; GitHub issues immutable-id subjects
+    (repo:<owner>@<id>/<repo>@<id>:...) -> every AssumeRoleWithWebIdentity was denied
+  - the plan role's explicit kms:Decrypt Deny hid Lambda environment variables, so CI's plan
+    showed phantom changes; removed (tenant keys stay implicitly denied)

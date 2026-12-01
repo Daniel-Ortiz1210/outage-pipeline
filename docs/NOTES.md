@@ -255,3 +255,9 @@ pre-rewrite objects were pruned locally so the removed file and email are gone f
   - Authentication friction found by the human while re-running scripts: the Makefile read
     the profile from `.env` but the scripts didn't. Added `scripts/aws_env.sh`, a README
     section on signing in from zero, and `scripts/setup_persona_profiles.sh`.
+- **Day 4 — CI/CD verified on GitHub** ([evidence](evidence/08-ci.txt)). Once the account
+  was unblocked: PR #2 ran checks and posted both plans ("No changes"); its merge applied
+  acme-dev, waited for the prod approval, and applied globex-prod. Getting there exposed two
+  bugs no local check could: the OIDC subject format (#13) and the plan role's KMS Deny
+  hiding Lambda configuration (#14). Lesson: `act` and IAM simulation prove a lot, but
+  only a real run with a real identity token proves federation.

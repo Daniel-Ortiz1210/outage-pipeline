@@ -310,9 +310,11 @@ the failures seen in practice: invalid key (403), CDN 504 with an HTML body, rat
 - One-time setup (environments, `AWS_ACCOUNT_ID` variable, `ALERT_EMAIL` secret from `.env`):
   `scripts/setup_github.sh`. Bootstrap and `shared/` stay human-applied; CI deploys tenants.
 
-Verification ([evidence](docs/evidence/08-ci.txt)): `scripts/prove_ci_roles.sh` (trust +
-33 permission checks against the live account) and the checks job run locally with
-[`act`](https://github.com/nektos/act):
+Verified on GitHub ([evidence](docs/evidence/08-ci.txt)): a pull request ran the checks and
+posted both tenants' plans (*No changes*); its merge applied `acme-dev`, then waited for the
+`prod` approval and applied `globex-prod`. Also: `scripts/prove_ci_roles.sh` (trust + 33
+permission checks against the live account) and the checks job locally with
+[`act`](https://github.com/nektos/act) (useful when GitHub is unavailable):
 ```bash
 # act's default event has no repository block, which gitleaks-action needs
 jq -n --arg b "$(git rev-parse origin/main)" --arg a "$(git rev-parse HEAD)" \
@@ -389,7 +391,3 @@ Athena and CloudTrail < US$0.01. It was fully covered by the account's credits.
 - **Budgets by tag** read US$0 until the cost-allocation tags are activated (~24 h after
   first deploy, see step 6).
 - **Alert emails** need a one-time confirmation click per recipient.
-- **GitHub Actions runs are blocked** on the owner's account (a GitHub billing lock: "The job
-  was not started because your account is locked due to a billing issue"). The workflow is
-  in place and verified without GitHub: the checks job runs locally with `act`, and the CI
-  roles' trust and permissions are proven against AWS (see [CI/CD](#cicd)).
