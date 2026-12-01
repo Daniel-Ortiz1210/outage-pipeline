@@ -44,6 +44,12 @@ Every item has the details in the log below.
 12. **Bootstrap teardown refused after a successful destroy**: its guard looked for other
     layers' state *files*, but `terraform destroy` leaves empty ones behind. Caught by the
     first real full teardown; the guard now checks for managed resources and locks.
+13. **CI roles trusted the wrong OIDC subject**: the trust policies used the classic
+    `repo:<owner>/<repo>:…` subject, but GitHub issues this repository's tokens with
+    immutable ids (`repo:<owner>@<id>/<repo>@<id>:…`), so every assume failed. Caught by the
+    first real GitHub run once the account was unblocked (`act` and IAM simulation can't
+    exercise a real GitHub token). Trust now uses the immutable prefix, which also stops a
+    re-created repository with the same name from assuming the roles.
 
 ## Verification beyond "apply succeeded"
 - Second `plan` = *No changes* after every apply, on every layer and tenant, including after

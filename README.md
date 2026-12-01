@@ -294,9 +294,10 @@ the failures seen in practice: invalid key (403), CDN 504 with an HTML body, rat
 | push to `main` | **checks** → **apply `acme-dev`** (environment `dev`) → **apply `globex-prod`** after a required reviewer approves (environment `prod`) |
 
 - **No AWS keys in GitHub.** Each job exchanges its GitHub OIDC token for 1-hour credentials.
-  The trust policies match the token subject exactly: `repo:<owner>/outage-pipeline:pull_request`
-  for `op-ci-plan`, `…:environment:dev` / `…:environment:prod` for `op-ci-apply`. No other
-  repository, branch or fork can assume them; forks don't even get a token.
+  The trust policies match the token subject exactly, with GitHub's immutable ids:
+  `repo:<owner>@<owner_id>/outage-pipeline@<repo_id>:pull_request` for `op-ci-plan`,
+  `…:environment:dev` / `…:environment:prod` for `op-ci-apply`. No other repository, branch,
+  fork, or re-created repository with the same name can assume them.
 - **`op-ci-plan`** describes every resource (`ReadOnlyAccess`) but explicitly cannot read data:
   data-bucket objects, `kms:Decrypt`, secret values, Athena results, logs, queue messages.
 - **`op-ci-apply`** is an admin deploy role (Terraform creates IAM in every resource family)

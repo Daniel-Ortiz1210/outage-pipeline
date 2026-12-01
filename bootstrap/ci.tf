@@ -14,8 +14,8 @@ locals {
 
 data "aws_iam_policy_document" "ci_trust" {
   for_each = {
-    plan  = ["repo:${var.github_repo}:pull_request"]
-    apply = ["repo:${var.github_repo}:environment:dev", "repo:${var.github_repo}:environment:prod"]
+    plan  = ["${var.github_oidc_sub_prefix}:pull_request"]
+    apply = ["${var.github_oidc_sub_prefix}:environment:dev", "${var.github_oidc_sub_prefix}:environment:prod"]
   }
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -28,8 +28,9 @@ data "aws_iam_policy_document" "ci_trust" {
       variable = "${local.oidc_host}:aud"
       values   = ["sts.amazonaws.com"]
     }
-    # The token's subject names the repository and the trigger. Exact match:
-    # no wildcard, so no other repo, branch or fork can assume these roles.
+    # The token's subject names the repository (by immutable owner and repo ids)
+    # and the trigger. Exact match, no wildcard: no other repo, branch or fork,
+    # and no re-created repo with the same name, can assume these roles.
     condition {
       test     = "StringEquals"
       variable = "${local.oidc_host}:sub"

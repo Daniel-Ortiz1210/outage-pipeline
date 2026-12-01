@@ -25,6 +25,7 @@ EOF
 env_put dev  '[]'
 env_put prod "[{\"type\": \"User\", \"id\": ${me}}]"
 
+echo "  OIDC subject prefix: $(gh api "repos/${repo}/actions/oidc/customization/sub" --jq .sub_claim_prefix) (bootstrap var github_oidc_sub_prefix must match)"
 gh variable set AWS_ACCOUNT_ID --body "$account" >/dev/null && echo "  variable AWS_ACCOUNT_ID set"
 email="$(grep -E '^ALERT_EMAIL=' .env | cut -d= -f2- | tr -d '\r[:space:]')"
 [[ -n "$email" ]] || { echo "ALERT_EMAIL missing in .env"; exit 1; }
