@@ -14,8 +14,8 @@ locals {
 
 data "aws_iam_policy_document" "ci_trust" {
   for_each = {
-    plan  = ["repo:${var.github_repo}:pull_request"]
-    apply = ["repo:${var.github_repo}:environment:dev", "repo:${var.github_repo}:environment:prod"]
+    plan  = ["${var.github_oidc_sub_prefix}:pull_request"]
+    apply = ["${var.github_oidc_sub_prefix}:environment:dev", "${var.github_oidc_sub_prefix}:environment:prod"]
   }
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -28,8 +28,9 @@ data "aws_iam_policy_document" "ci_trust" {
       variable = "${local.oidc_host}:aud"
       values   = ["sts.amazonaws.com"]
     }
-    # The token's subject names the repository and the trigger. Exact match:
-    # no wildcard, so no other repo, branch or fork can assume these roles.
+    # The token's subject names the repository (by immutable owner and repo ids)
+    # and the trigger. Exact match, no wildcard: no other repo, branch or fork,
+    # and no re-created repo with the same name, can assume these roles.
     condition {
       test     = "StringEquals"
       variable = "${local.oidc_host}:sub"
@@ -69,11 +70,16 @@ data "aws_iam_policy_document" "ci_plan" {
     sid    = "DenyDataReads"
     effect = "Deny"
     actions = [
-      "kms:Decrypt", "secretsmanager:GetSecretValue", "athena:GetQueryResults",
+      "secretsmanager:GetSecretValue", "athena:GetQueryResults",
       "logs:GetLogEvents", "logs:FilterLogEvents", "logs:StartQuery", "sqs:ReceiveMessage",
     ]
     resources = ["*"] # Deny: applies everywhere, whatever else is attached
   }
+  # No explicit kms:Decrypt Deny on purpose: ReadOnlyAccess grants no
+  # kms:Decrypt, so tenant keys (whose policies delegate to IAM) stay implicitly
+  # denied, and every tenant ciphertext is behind the Denies above anyway. An
+  # explicit Deny also blocked the aws/lambda key, so the plan could not see
+  # Lambda environment variables and proposed re-adding them on every run.
 }
 
 resource "aws_iam_role_policy" "ci_plan" {

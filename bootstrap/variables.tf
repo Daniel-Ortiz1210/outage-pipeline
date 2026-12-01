@@ -10,8 +10,17 @@ variable "owner" {
   default     = "platform-team"
 }
 
-variable "github_repo" {
-  description = "GitHub repository (owner/name) whose workflows may assume the CI roles."
+variable "github_oidc_sub_prefix" {
+  description = <<-EOT
+    Subject prefix of this repository's GitHub OIDC tokens. GitHub uses immutable ids
+    (owner@<owner_id>/<repo>@<repo_id>), so a deleted-and-recreated repo with the same name
+    cannot assume the CI roles. Get it with:
+      gh api repos/<owner>/<repo>/actions/oidc/customization/sub --jq .sub_claim_prefix
+  EOT
   type        = string
-  default     = "Daniel-Ortiz1210/outage-pipeline"
+  default     = "repo:Daniel-Ortiz1210@84885581/outage-pipeline@1478256199"
+  validation {
+    condition     = can(regex("^repo:[^/:]+/[^/:]+$", var.github_oidc_sub_prefix))
+    error_message = "Expected repo:<owner>[@id]/<repo>[@id] (no trailing ':')."
+  }
 }

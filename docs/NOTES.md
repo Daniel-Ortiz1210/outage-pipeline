@@ -44,6 +44,20 @@ Every item has the details in the log below.
 12. **Bootstrap teardown refused after a successful destroy**: its guard looked for other
     layers' state *files*, but `terraform destroy` leaves empty ones behind. Caught by the
     first real full teardown; the guard now checks for managed resources and locks.
+13. **CI roles trusted the wrong OIDC subject**: the trust policies used the classic
+    `repo:<owner>/<repo>:…` subject, but GitHub issues this repository's tokens with
+    immutable ids (`repo:<owner>@<id>/<repo>@<id>:…`), so every assume failed. Caught by the
+    first real GitHub run once the account was unblocked (`act` and IAM simulation can't
+    exercise a real GitHub token). Trust now uses the immutable prefix, which also stops a
+    re-created repository with the same name from assuming the roles.
+14. **The read-only plan role saw phantom changes**: CI's plan proposed re-adding every
+    Lambda environment variable that the local plan saw as unchanged. Lambda returns
+    environment variables only to callers that can decrypt them through the Lambda service,
+    and the role's blanket `kms:Decrypt` Deny hid them. Caught by comparing the CI plan
+    comment with the local plan. A first fix (exempting `kms:ViaService` = Lambda) did not work:
+    Lambda's use of the `aws/lambda` key doesn't carry that condition. The explicit Deny was
+    removed instead; tenant keys stay implicitly denied (no IAM allow), and their ciphertexts
+    stay behind the object/secret/log/queue Denies.
 
 ## Verification beyond "apply succeeded"
 - Second `plan` = *No changes* after every apply, on every layer and tenant, including after
