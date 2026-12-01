@@ -298,8 +298,9 @@ the failures seen in practice: invalid key (403), CDN 504 with an HTML body, rat
   `repo:<owner>@<owner_id>/outage-pipeline@<repo_id>:pull_request` for `op-ci-plan`,
   `…:environment:dev` / `…:environment:prod` for `op-ci-apply`. No other repository, branch,
   fork, or re-created repository with the same name can assume them.
-- **`op-ci-plan`** describes every resource (`ReadOnlyAccess`) but explicitly cannot read data:
-  data-bucket objects, `kms:Decrypt`, secret values, Athena results, logs, queue messages.
+- **`op-ci-plan`** describes every resource (`ReadOnlyAccess`) but cannot read data: explicit
+  Denies on data-bucket objects, secret values, Athena results, logs and queue messages, and
+  no `kms:Decrypt` on any tenant key (never granted).
 - **`op-ci-apply`** is an admin deploy role (Terraform creates IAM in every resource family)
   bounded by explicit Denies: it can never read or write the EIA key, create IAM users or
   access keys, change its own roles or the OIDC provider, touch the state bucket's policy,

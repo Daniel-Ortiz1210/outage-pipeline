@@ -75,21 +75,11 @@ data "aws_iam_policy_document" "ci_plan" {
     ]
     resources = ["*"] # Deny: applies everywhere, whatever else is attached
   }
-  # No decryption, except through Lambda: GetFunction returns a function's
-  # environment variables (encrypted with aws/lambda) only to callers that can
-  # decrypt them via the Lambda service. Without this the plan sees them as
-  # missing and proposes to re-add them. They hold no secrets (names and ARNs).
-  statement {
-    sid       = "DenyDecryptExceptLambdaConfig"
-    effect    = "Deny"
-    actions   = ["kms:Decrypt"]
-    resources = ["*"]
-    condition {
-      test     = "StringNotEquals"
-      variable = "kms:ViaService"
-      values   = ["lambda.${var.region}.amazonaws.com"]
-    }
-  }
+  # No explicit kms:Decrypt Deny on purpose: ReadOnlyAccess grants no
+  # kms:Decrypt, so tenant keys (whose policies delegate to IAM) stay implicitly
+  # denied, and every tenant ciphertext is behind the Denies above anyway. An
+  # explicit Deny also blocked the aws/lambda key, so the plan could not see
+  # Lambda environment variables and proposed re-adding them on every run.
 }
 
 resource "aws_iam_role_policy" "ci_plan" {
