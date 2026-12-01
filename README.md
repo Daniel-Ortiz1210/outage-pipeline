@@ -49,7 +49,7 @@ flowchart LR
 
 Everything above exists once per tenant deployment and is encrypted with that tenant's own
 KMS key. Account-level pieces (management CloudTrail, account-wide S3 Block Public Access)
-live in `shared/`; the Terraform state bucket and GitHub OIDC provider in `bootstrap/`.
+live in `shared/`; the Terraform state bucket, GitHub OIDC provider and CI roles in `bootstrap/`.
 
 **Data flow of one run** (`run_id` = execution name):
 1. **Init** fixes one window for all routes: input `start`/`end` (backfill), or the last 7
@@ -77,15 +77,15 @@ live in `shared/`; the Terraform state bucket and GitHub OIDC provider in `boots
 ## Repository layout
 
 ```
-bootstrap/        state bucket + GitHub OIDC provider (bootstrap.sh / destroy.sh)
+bootstrap/        state bucket, GitHub OIDC provider, CI roles (bootstrap.sh / destroy.sh)
 shared/           account-level: management CloudTrail, account S3 Block Public Access
 modules/tenant/   everything one tenant owns (storage, KMS, catalog, Lambdas, pipeline,
                   events, personas, observability, budget)
 deploy/           the single root for every tenant; deploy/tenants/<name>.tfvars selects one
 src/outage_pipeline/   Lambda code: EIA client, extract, transform, EMF metrics
 tests/            unit tests against recorded API responses (tests/fixtures/)
-scripts/          trigger_run.sh, athena_query.sh, prove_denials.sh, replay_dlq.py,
-                  setup_persona_profiles.sh, verify_foundation.sh, record_fixtures.sh
+scripts/          trigger_run.sh, athena_query.sh, replay_dlq.py, setup_persona_profiles.sh,
+                  setup_github.sh, prove_denials.sh, prove_ci_roles.sh, verify_foundation.sh
 docs/             DECISIONS, RUNBOOK, NOTES, PLATFORM, EIA API notes, event contract, evidence/
 ```
 
@@ -162,8 +162,8 @@ EIA API key ([register](https://www.eia.gov/opendata/register.php)); `terraform`
    ```
    The EIA key in `.env` is only ever piped to Secrets Manager over stdin. It never goes
    through Terraform, so it is never in state, plan output or CI logs.
-2. **Bootstrap the account** (once): state bucket + GitHub OIDC provider. The first run
-   applies with local state, then moves that state into the bucket it just created.
+2. **Bootstrap the account** (once): state bucket, GitHub OIDC provider and the two CI roles.
+   The first run applies with local state, then moves that state into the bucket it just created.
    ```bash
    make bootstrap
    ```
@@ -188,6 +188,11 @@ EIA API key ([register](https://www.eia.gov/opendata/register.php)); `terraform`
    `scripts/verify_foundation.sh acme-dev` checks encryption, public access, tags, trails,
    secret and budget against the live account; `scripts/prove_denials.sh acme-dev globex-prod`
    proves the persona matrix.
+
+7. **CI/CD** (optional, for a fork or a new repository): set `github_oidc_sub_prefix` in
+   `bootstrap/` to your repository's OIDC subject prefix
+   (`gh api repos/<owner>/<repo>/actions/oidc/customization/sub --jq .sub_claim_prefix`),
+   `make bootstrap`, then `scripts/setup_github.sh` (environments, account id, alert email).
 
 After ~24 h (once AWS has seen the tags), set `activate_cost_allocation_tags = true` in
 `shared/` and `make shared-apply`, so each tenant's budget filter starts counting.
@@ -309,6 +314,8 @@ the failures seen in practice: invalid key (403), CDN 504 with an HTML body, rat
   are never cancelled halfway; alert emails are a sensitive variable, never printed in plans.
 - One-time setup (environments, `AWS_ACCOUNT_ID` variable, `ALERT_EMAIL` secret from `.env`):
   `scripts/setup_github.sh`. Bootstrap and `shared/` stay human-applied; CI deploys tenants.
+  The CI roles trust the subject prefix in `bootstrap/` variable `github_oidc_sub_prefix`
+  (Deploy from scratch, step 7).
 
 Verified on GitHub ([evidence](docs/evidence/08-ci.txt)): a pull request ran the checks and
 posted both tenants' plans (*No changes*); its merge applied `acme-dev`, then waited for the
@@ -332,7 +339,7 @@ environment), so data goes with them.
 make destroy TENANT=acme-dev
 make destroy TENANT=globex-prod
 make shared-destroy
-make bootstrap-destroy   # optional: state bucket + OIDC provider (refuses while any state remains)
+make bootstrap-destroy   # optional: state bucket, OIDC provider, CI roles (refuses while another layer still manages resources)
 ```
 KMS keys enter a 7-day pending-deletion window (not billed); a redeploy creates new keys
 under the same aliases. Secrets are deleted without a recovery window, so names can be
@@ -370,7 +377,7 @@ Athena and CloudTrail < US$0.01. It was fully covered by the account's credits.
 | Orchestration: success, forced failure, DLQ, events | [05-orchestration-live.txt](docs/evidence/05-orchestration-live.txt) |
 | Persona denials, both tenants | [acme-dev](docs/evidence/06-denials-acme-dev.txt) · [globex-prod](docs/evidence/06-denials-globex-prod.txt) |
 | Failure drill: revoked key → alert → replay → resume | [07-failure-drill.txt](docs/evidence/07-failure-drill.txt) |
-| CI/CD: checks job via `act`, plan target, CI role trust and permissions | [08-ci.txt](docs/evidence/08-ci.txt) |
+| CI/CD on GitHub: PR checks and plan comments, dev apply, prod approval gate; CI role proofs | [08-ci.txt](docs/evidence/08-ci.txt) |
 | Full destroy (account audit: nothing left) and redeploy from the README, re-verified | [09-destroy-redeploy.txt](docs/evidence/09-destroy-redeploy.txt) |
 
 ## Assumptions and known limitations
@@ -391,3 +398,6 @@ Athena and CloudTrail < US$0.01. It was fully covered by the account's credits.
 - **Budgets by tag** read US$0 until the cost-allocation tags are activated (~24 h after
   first deploy, see step 6).
 - **Alert emails** need a one-time confirmation click per recipient.
+- **Every push to `main` deploys**: a docs-only merge still runs the dev apply (a no-op) and
+  opens a prod approval, which can be approved or rejected. Path filters would skip those,
+  at the cost of a rule to maintain.
