@@ -50,6 +50,11 @@ Every item has the details in the log below.
     first real GitHub run once the account was unblocked (`act` and IAM simulation can't
     exercise a real GitHub token). Trust now uses the immutable prefix, which also stops a
     re-created repository with the same name from assuming the roles.
+14. **The read-only plan role saw phantom changes**: CI's plan proposed re-adding every
+    Lambda environment variable that the local plan saw as unchanged. Lambda returns
+    environment variables only to callers that can decrypt them through the Lambda service,
+    and the role's blanket `kms:Decrypt` Deny hid them. Caught by comparing the CI plan
+    comment with the local plan; the Deny now exempts decryption via Lambda only.
 
 ## Verification beyond "apply succeeded"
 - Second `plan` = *No changes* after every apply, on every layer and tenant, including after

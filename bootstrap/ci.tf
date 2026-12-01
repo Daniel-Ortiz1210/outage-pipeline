@@ -70,10 +70,25 @@ data "aws_iam_policy_document" "ci_plan" {
     sid    = "DenyDataReads"
     effect = "Deny"
     actions = [
-      "kms:Decrypt", "secretsmanager:GetSecretValue", "athena:GetQueryResults",
+      "secretsmanager:GetSecretValue", "athena:GetQueryResults",
       "logs:GetLogEvents", "logs:FilterLogEvents", "logs:StartQuery", "sqs:ReceiveMessage",
     ]
     resources = ["*"] # Deny: applies everywhere, whatever else is attached
+  }
+  # No decryption, except through Lambda: GetFunction returns a function's
+  # environment variables (encrypted with aws/lambda) only to callers that can
+  # decrypt them via the Lambda service. Without this the plan sees them as
+  # missing and proposes to re-add them. They hold no secrets (names and ARNs).
+  statement {
+    sid       = "DenyDecryptExceptLambdaConfig"
+    effect    = "Deny"
+    actions   = ["kms:Decrypt"]
+    resources = ["*"]
+    condition {
+      test     = "StringNotEquals"
+      variable = "kms:ViaService"
+      values   = ["lambda.${var.region}.amazonaws.com"]
+    }
   }
 }
 
