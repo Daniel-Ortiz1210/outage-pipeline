@@ -1,5 +1,7 @@
 # Outage Pipeline
 
+[![ci-cd](https://github.com/Daniel-Ortiz1210/outage-pipeline/actions/workflows/ci-cd.yml/badge.svg?branch=main)](https://github.com/Daniel-Ortiz1210/outage-pipeline/actions/workflows/ci-cd.yml)
+
 Keeps U.S. nuclear outage data from the [EIA Open Data API v2](https://www.eia.gov/opendata/)
 current inside a tenant's own AWS account, and makes it queryable with SQL (Athena) with
 per-persona access control. One Terraform module per tenant, deployed from configuration
